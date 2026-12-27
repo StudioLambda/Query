@@ -1,106 +1,27 @@
 {
-  "name": "@studiolambda/query",
-  "version": "3.0.3",
-  "description": "Lightweight, isomorphic and framework agnostic asynchronous data management for modern UIs",
-  "keywords": [
-    "data-management",
-    "fetch",
-    "isomorphic",
-    "query",
-    "react",
-    "react-query",
-    "stale-while-revalidate",
-    "swr",
-    "ui",
-    "vanilla"
-  ],
-  "homepage": "https://docs.lambda-studio.com/query/getting-started/",
-  "license": "MIT",
-  "author": {
-    "name": "Erik C. Forés",
-    "email": "soc@erik.cat",
-    "url": "https://erik.cat"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/StudioLambda/Query.git"
-  },
-  "files": [
-    "dist",
-    "package.json"
+  "name": "@studiolambda/query-monorepo",
+  "version": "0.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/query",
+    "packages/docs"
   ],
   "type": "module",
-  "sideEffects": false,
-  "main": "./dist/query.cjs",
-  "module": "./dist/query.js",
-  "types": "./dist/src/query/index.d.ts",
-  "exports": {
-    "./package.json": "./package.json",
-    ".": {
-      "types": "./dist/src/query/index.d.ts",
-      "import": "./dist/query.js",
-      "require": "./dist/query.cjs"
-    },
-    "./react": {
-      "types": "./dist/src/react/index.d.ts",
-      "import": "./dist/query_react.js",
-      "require": "./dist/query_react.cjs"
-    }
-  },
-  "publishConfig": {
-    "access": "public"
-  },
   "scripts": {
-    "build:only": "vite build",
-    "build": "npm run build:only",
-    "prebuild": "npm run format:check && npm run lint",
+    "dev": "npm run build --workspace packages/query && npm run dev --workspace packages/docs",
+    "test": "npm run test --workspace packages/query",
+    "test:cover": "npm run test:cover --workspace packages/query",
+    "typecheck": "npm run typecheck --workspace packages/docs",
     "lint": "oxlint --deny-warnings",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "dev": "vitest",
-    "test": "vitest run",
-    "test:ui": "vitest --ui --coverage",
-    "test:cover": "vitest run --coverage",
-    "prepack": "npm run build"
+    "build": "npm run build --workspaces",
+    "preview": "npm run preview --workspace packages/docs"
   },
   "devDependencies": {
-    "@babel/core": "^8.0.9",
-    "@rolldown/plugin-babel": "^0.2.4",
-    "@types/node": "^26.6.5",
-    "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
-    "@vitest/coverage-v8": "^5.0.5",
-    "babel-plugin-react-compiler": "^1.0.0",
-    "happy-dom": "^21.0.4",
+    "git-cliff": "^2.14.2",
     "oxfmt": "^0.74.0",
-    "oxlint": "^1.89.0",
-    "picomatch": "^4.0.7",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-error-boundary": "^6.1.6",
-    "solid-js": "^1.9.17",
-    "typescript": "~6.0.3",
-    "vite": "^8.3.5",
-    "vite-plugin-dts": "^5.1.2",
-    "vite-plugin-solid": "^2.11.14",
-    "vitest": "^5.0.5"
-  },
-  "peerDependencies": {
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "solid-js": "^1.9.0"
-  },
-  "peerDependenciesMeta": {
-    "react": {
-      "optional": true
-    },
-    "react-dom": {
-      "optional": true
-    },
-    "solid-js": {
-      "optional": true
-    }
+    "oxlint": "^1.89.0"
   },
   "devEngines": {
     "packageManager": {
@@ -111,8 +32,5 @@
       "name": "node",
       "version": ">=26.12.1"
     }
-  },
-  "engines": {
-    "node": ">=18.0.0"
   }
 }
