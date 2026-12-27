@@ -1,0 +1,166 @@
+export const title = 'Core reference'
+export const description = 'Everything that @studiolambda/query exports.'
+
+```tsx partial
+import { createQuery, defaultFetcher } from '@studiolambda/query'
+```
+
+## createQuery
+
+`createQuery(options?)` makes a cache and returns it. It accepts every [option of a read](#options-of-a-read) as a
+default for the whole cache, and these:
+
+| Option           | Type                        | Default             |                                                  |
+| ---------------- | --------------------------- | ------------------- | ------------------------------------------------ |
+| `itemsCache`     | `Cache<ItemsCacheItem>`     | A new `Map`         | Where answers are stored.                        |
+| `resolversCache` | `Cache<ResolversCacheItem>` | A new `Map`         | Where running requests are stored.               |
+| `events`         | `EventTarget`               | A new `EventTarget` | Where events are sent.                           |
+| `broadcast`      | `BroadcastChannel`          | None                | Tells [other tabs](/guides/tabs/) about changes. |
+
+The methods of the result do not need `this`, so you can take them apart: `const { query, mutate } = createQuery()`.
+
+## Options of a read
+
+`query`, `resource` and the hooks accept them, and `createQuery` and `configure` set their defaults.
+
+| Option          | Type                              | Default          |                                                          |
+| --------------- | --------------------------------- | ---------------- | -------------------------------------------------------- |
+| `fetcher`       | `(key, { signal }) => Promise<T>` | JSON, by `fetch` | Gets the data.                                           |
+| `expiration`    | `(data) => number`                | `() => 2000`     | How long the answer is fresh, in milliseconds.           |
+| `stale`         | `boolean`                         | `true`           | Returns an old answer while a new one is on its way.     |
+| `fresh`         | `boolean`                         | `false`          | Ignores the cache, and aborts a request that is running. |
+| `removeOnError` | `boolean`                         | `false`          | Removes the old answer when a request fails.             |
+
+## Reading
+
+### query
+
+```tsx partial
+query<T>(key: string, options?: Options<T>): Promise<T>
+```
+
+Returns the data of a key from the cache, from a request that is running, or from a new one. [What a read
+does](/guides/fetching/#what-a-read-does) has every case.
+
+### snapshot
+
+```tsx partial
+snapshot<T>(key: string): Promise<T | undefined>
+```
+
+Returns what is in the cache, however old, without a request.
+
+### expiration
+
+```tsx partial
+expiration(key: string): Date | undefined
+```
+
+Returns when the data of a key stops being fresh. Do not change the date.
+
+### keys
+
+```tsx partial
+keys(cache?: 'items' | 'resolvers'): readonly string[]
+```
+
+Returns the keys with an answer, old ones included, or those with a request running. Defaults to `'items'`.
+
+### resource
+
+```tsx partial
+resource<T>(key: string, options?: Options<T>): { promise: Promise<T>; retain: () => () => void }
+```
+
+For those who connect Query to another view library. It is like `query`, but with `fresh: true` it returns the same
+request until the last one who called `retain` lets go of it. This way, a render that runs twice does not ask twice. Call `retain`
+when the component is on the screen, and what it returns, once, when it leaves.
+
+## Writing
+
+### mutate
+
+```tsx partial
+mutate<T>(
+  key: string,
+  value: T | ((previous?: T, expiresAt?: Date) => T | Promise<T>),
+  options?: { expiration?: (data: T) => number }
+): Promise<T>
+```
+
+Writes a value after the writes to that key that came before it, and returns it. Without an `expiration`, the value
+is already expired. See [Changing data](/guides/mutations/).
+
+### hydrate
+
+```tsx partial
+hydrate<T>(
+  keys: string | readonly string[],
+  data: T,
+  options?: { expiration?: (data: T) => number }
+): void
+```
+
+Puts the same data in one or more keys, at once. Without an `expiration`, it is already expired.
+
+### forget
+
+```tsx partial
+forget(keys?: string | readonly string[] | RegExp): Promise<void>
+```
+
+Removes answers: those of some keys, of the keys that match, or all of them. Requests keep running.
+
+### abort
+
+```tsx partial
+abort(keys?: string | readonly string[], reason?: unknown): void
+```
+
+Stops the requests of some keys, or all of them. Answers stay.
+
+### configure
+
+```tsx partial
+configure(options?: Configuration): void
+```
+
+Changes the options of the cache. What is missing, `undefined` or `null` stays as it was. When you replace a store or the event
+target, nothing moves to the new one.
+
+## Events
+
+The events are `refetching`, `resolved`, `mutating`, `mutated`, `hydrated`, `forgotten`, `aborted` and `error`.
+[Events and streams](/guides/events/) says when each one happens.
+
+| Method                            | Returns                                                                            |
+| --------------------------------- | ---------------------------------------------------------------------------------- |
+| `subscribe(key, event, listener)` | A function that stops listening.                                                   |
+| `once(key, event, signal?)`       | A promise of the next event.                                                       |
+| `sequence(key, event)`            | An async generator of every event.                                                 |
+| `next(keys, signal?)`             | A promise of the data of the next request, for a key, a list or an object of keys. |
+| `stream(keys)`                    | An async generator of the data of every request.                                   |
+| `emit(key, event, detail)`        | Nothing. Sends an event without storing anything.                                  |
+| `subscribeBroadcast()`            | A function that stops listening to the channel.                                    |
+
+## What it is made of
+
+| Method        | Returns                                                                  |
+| ------------- | ------------------------------------------------------------------------ |
+| `caches()`    | The two stores, `{ items, resolvers }`. Writing to them sends no events. |
+| `events()`    | The `EventTarget`.                                                       |
+| `broadcast()` | The `BroadcastChannel`, or `undefined`.                                  |
+
+## defaultFetcher
+
+```tsx partial
+defaultFetcher<T>(fetch: (input, init?) => Promise<Response>): FetcherFunction<T>
+```
+
+Makes a fetcher from a function such as `fetch`. It requests the key, throws when the status is not a success, and parses JSON.
+
+## Types
+
+The most useful ones are `Query`, the cache itself, `Options<T>` and `Configuration`, its options,
+`FetcherFunction<T>`, `QueryEvent` and `BroadcastPayload`. To write your own storage, use `Cache<T>`,
+`ItemsCacheItem<T>` and `ResolversCacheItem<T>`.

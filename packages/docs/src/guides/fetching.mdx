@@ -1,0 +1,184 @@
+export const title = 'Fetching and freshness'
+export const description =
+  'Where data comes from, how long it is good for, and what happens after that.'
+
+Two questions decide what happens when something asks for a key. _How do I get it?_ is the **fetcher**. _Is
+what I have still good?_ is the **expiration**. You can answer both once for the whole cache, and again for a
+single read.
+
+## Write a fetcher
+
+A fetcher receives the key and a signal, and returns a promise of the data. Throw, or let a promise
+reject, when there is no data to return.
+
+```tsx query.ts
+import { createQuery } from '@studiolambda/query'
+
+export const query = createQuery({
+  async fetcher(key, { signal }) {
+    const response = await fetch(`https://bikes.example${key}`, {
+      signal,
+      headers: { accept: 'application/json' },
+      credentials: 'include',
+    })
+
+    if (!response.ok) {
+      throw new Error(`${key} answered with ${response.status}`)
+    }
+
+    return response.json()
+  },
+})
+```
+
+Pass the `signal` on to `fetch`. Without it, a request that nobody wants any more keeps running, although
+its answer is ignored.
+
+If all you want is to replace `fetch`, for example with one that adds a token, `defaultFetcher` turns it into
+a fetcher with the usual checks:
+
+```tsx withToken.ts
+import { createQuery, defaultFetcher } from '@studiolambda/query'
+
+export const query = createQuery({
+  fetcher: defaultFetcher(function (input, init) {
+    return fetch(input, { ...init, headers: { authorization: 'Bearer …' } })
+  }),
+})
+```
+
+## Check what comes back
+
+The fetcher is the best place to check data from outside, because a failure there is handled like any failed
+request:
+
+```tsx getStation.ts
+interface Station {
+  readonly name: string
+  readonly bikes: number
+}
+
+export async function getStation(key: string, { signal }: { signal: AbortSignal }) {
+  const response = await fetch(key, { signal })
+  const body: unknown = await response.json()
+
+  if (typeof body !== 'object' || body === null || !('name' in body) || !('bikes' in body)) {
+    throw new Error(`${key} is not a station`)
+  }
+
+  return body as Station
+}
+```
+
+Use it for one read with `useQuery('/api/stations/7', { fetcher: getStation })`. The type of the data then
+comes from the fetcher.
+
+## Say how long data is good for
+
+`expiration` returns a lifetime in milliseconds. It receives the data, so the answer itself can decide:
+
+```tsx lifetimes.ts
+import { createQuery } from '@studiolambda/query'
+
+interface Station {
+  readonly isOpen: boolean
+}
+
+const query = createQuery({ expiration: () => 30_000 })
+
+await query.query<Station>('/api/stations/7', {
+  // Nothing changes at a station that is closed.
+  expiration: (station) => (station.isOpen ? 10_000 : 3_600_000),
+})
+```
+
+The default is **two seconds**. That is enough for a whole screen to share its requests, and short enough that
+you rarely see old data.
+
+Data past its lifetime is not deleted. It stays in the cache, and the next read decides what to do with it.
+Nothing is asked for again just because time passed.
+
+> Never use a lifetime of `0` for data that a React component reads. The answer is already too old when the
+> component renders with it, so the component asks again, and again. For data that must always be new, use
+> `fresh` instead.
+
+## What a read does
+
+| In the cache      | By default                           | With `stale: false` | With `fresh: true`        |
+| ----------------- | ------------------------------------ | ------------------- | ------------------------- |
+| Nothing           | Waits for a request                  | Waits for a request | Waits for a request       |
+| A fresh answer    | Returns it                           | Returns it          | Waits for a new request   |
+| An old answer     | Returns it, and asks again behind it | Waits for a request | Waits for a new request   |
+| A request running | Joins it, or returns the old answer  | Joins it            | Aborts it and starts over |
+
+**The default suits most screens.** The visitor sees something at once, and it corrects itself a moment later.
+
+**Use `stale: false`** when old data would mislead, such as a price in a checkout.
+
+**Use `fresh: true`** when somebody asked for it, such as with a button to reload.
+
+```tsx reads.ts
+import { createQuery } from '@studiolambda/query'
+
+const query = createQuery()
+
+// Whatever there is, now.
+await query.query('/api/stations/7')
+
+// Never past its lifetime.
+await query.query('/api/checkout', { stale: false })
+
+// From the server, whatever there is.
+await query.query('/api/stations/7', { fresh: true })
+```
+
+## The first one decides
+
+Everyone who asks while a request is running joins it. The options of the one who started it are the ones that
+count: a second read with another fetcher does not start another request. When two reads need different
+data, they need [different keys](/guides/keys/).
+
+## Change the defaults later
+
+`configure` changes the options of a cache that already exists. What you leave out stays as it was, and the
+data in the cache is not touched:
+
+```tsx configure.ts
+import { createQuery } from '@studiolambda/query'
+
+const query = createQuery()
+
+query.configure({ expiration: () => 60_000 })
+```
+
+## Refresh on a schedule or on focus
+
+Query does not poll or listen to the window by itself. Both take a few lines, and you decide which keys are
+worth it:
+
+```tsx refresh.ts
+import { createQuery } from '@studiolambda/query'
+
+const query = createQuery()
+
+/**
+ * Asks again for what has expired when the visitor comes back.
+ */
+export function refreshOnFocus(keys: readonly string[]) {
+  const listeners = new AbortController()
+
+  window.addEventListener(
+    'focus',
+    function () {
+      for (const key of keys) {
+        void query.query(key).catch(console.error)
+      }
+    },
+    { signal: listeners.signal }
+  )
+
+  return () => listeners.abort()
+}
+```
+
+Every component that shows one of those keys updates when the answer arrives.

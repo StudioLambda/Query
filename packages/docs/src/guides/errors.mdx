@@ -1,0 +1,143 @@
+export const title = 'Errors and cancelling'
+export const description =
+  'What happens when a request fails, how to try again, and how to stop one.'
+
+A request that fails is not stored. The promise you are waiting for rejects, the key is free again, and the next
+read starts over. There are no automatic retries: only you know whether trying again makes sense.
+
+## The first load
+
+In React, a first request that fails throws in the render, and the nearest error boundary shows its fallback.
+Give the visitor a way to try again. When the boundary resets, the component renders, finds nothing in the
+cache, and asks again:
+
+```tsx StationPanel.tsx
+import { Suspense } from 'react'
+import { ErrorBoundary, type FallbackProps } from 'react-error-boundary'
+import { useQuery } from '@studiolambda/query/react'
+
+function Bikes() {
+  return <p>{useQuery<number>('/api/stations/7/bikes').data} bikes left</p>
+}
+
+function Failure({ resetErrorBoundary }: FallbackProps) {
+  return (
+    <div role="alert">
+      <p>The station did not answer.</p>
+      <button onClick={resetErrorBoundary}>Try again</button>
+    </div>
+  )
+}
+
+export function StationPanel() {
+  return (
+    <ErrorBoundary FallbackComponent={Failure}>
+      <Suspense fallback={<p>Counting…</p>}>
+        <Bikes />
+      </Suspense>
+    </ErrorBoundary>
+  )
+}
+```
+
+A component that reads with `fresh: true` keeps its failed attempt, so that React does not ask twice for one
+render. Call `query.forget(key)` before the reset, for example in the `onReset` of the boundary.
+
+## A refresh
+
+When there is already data, a refresh that fails changes nothing on the screen. That is usually right: old data
+is better than an error. If the visitor should know, listen to the `error` event:
+
+```tsx OfflineNote.tsx
+import { useEffect, useState } from 'react'
+import { useQueryInstance } from '@studiolambda/query/react'
+
+export function OfflineNote({ queryKey }: { readonly queryKey: string }) {
+  const { subscribe } = useQueryInstance()
+  const [hasFailed, setHasFailed] = useState(false)
+
+  useEffect(
+    function () {
+      const stops = [
+        subscribe(queryKey, 'error', () => setHasFailed(true)),
+        subscribe(queryKey, 'resolved', () => setHasFailed(false)),
+      ]
+
+      return () => stops.forEach((stop) => stop())
+    },
+    [subscribe, queryKey]
+  )
+
+  return hasFailed ? <p role="status">This may be out of date.</p> : null
+}
+```
+
+A refresh that you start yourself, with `refetch` or `mutate`, also rejects its promise. Always handle it.
+
+To remove the old data when a refresh fails, set `removeOnError`. Use it when showing something wrong is worse
+than showing nothing.
+
+## Trying again
+
+A retry belongs in the fetcher, where it is one request as far as everyone else can tell:
+
+```tsx withRetry.ts
+import { createQuery, defaultFetcher, type FetcherFunction } from '@studiolambda/query'
+
+function withRetry(fetcher: FetcherFunction, attempts = 3): FetcherFunction {
+  return async function (key, { signal }) {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await fetcher(key, { signal })
+      } catch (error) {
+        if (signal.aborted || attempt === attempts) {
+          throw error
+        }
+
+        // A little longer each time: half a second, then one.
+        await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** attempt))
+      }
+    }
+  }
+}
+
+export const query = createQuery({ fetcher: withRetry(defaultFetcher(fetch)) })
+```
+
+## Stopping a request
+
+`abort` stops requests that are running. It takes a key, a list of keys, or nothing for all of them, and
+a reason if you want one:
+
+```tsx abort.ts
+import { createQuery } from '@studiolambda/query'
+
+const query = createQuery()
+
+query.abort('/api/search?text=gir')
+query.abort(['/api/stations/7', '/api/stations/8'], new Error('The visitor left'))
+query.abort()
+```
+
+It works through the signal that your fetcher receives. A fetcher that ignores the signal runs to its end, but
+its answer is thrown away all the same. What was already in the cache stays there.
+
+You rarely need it. A read with `fresh: true` aborts the request it replaces, and a write makes older answers
+harmless. It helps for a search that changes with every letter, or when somebody signs out.
+
+Everyone who waited for that request gets a rejection. When you stop it on purpose, that is not a failure to
+report, so check for the reason that you gave.
+
+## Which failures reach whom
+
+| What failed                       | The caller        | The screen         | `error` event |
+| --------------------------------- | ----------------- | ------------------ | ------------- |
+| The first request                 | Rejects           | The error boundary | Yes           |
+| A refresh behind old data         | Gets the old data | Stays as it was    | Yes           |
+| A refresh that somebody waits for | Rejects           | Stays as it was    | Yes           |
+| A function given to `mutate`      | Rejects           | See below          | No            |
+| A refresh that was aborted        | Rejects           | Stays as it was    | No, `aborted` |
+
+A `mutate` that rejects writes nothing. React also learns about it, because the pending write is part of a
+transition of the components that show the key. So a mounted reader throws to its error boundary. Where the screen
+has to survive, send the request first, and call `mutate` only with an answer that arrived.

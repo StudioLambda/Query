@@ -1,0 +1,124 @@
+export const title = 'The cache'
+export const description = 'Look inside, put data in, take it out, and store it somewhere else.'
+
+A cache holds two things: the **items**, which are answers with a date of expiry, and the **resolvers**,
+which are the requests that are running. Most apps never touch either directly. This is for the times
+when you do.
+
+```tsx query.ts
+import { createQuery } from '@studiolambda/query'
+
+export const query = createQuery()
+```
+
+## Look without asking
+
+`query` may start a request. These never do:
+
+```tsx look.ts
+import { query } from './query'
+
+// The value, or undefined. Its age does not matter.
+const bikes = await query.snapshot<number>('/api/stations/7/bikes')
+
+// When it expires, or undefined.
+const expiresAt = query.expiration('/api/stations/7/bikes')
+
+// The keys with a value, and those with a request running.
+const known = query.keys()
+const running = query.keys('resolvers')
+```
+
+`undefined` from `snapshot` can also mean that `undefined` is what was stored. `expiration` tells the two apart.
+
+## Put data in
+
+`hydrate` writes values that you already have, for one key or for several. Use it for data that came with the
+page, or with another answer:
+
+```tsx hydrate.ts
+import { query } from './query'
+
+query.hydrate('/api/me', { name: 'Ada' }, { expiration: () => 60_000 })
+query.hydrate(['/api/stations/7/bikes', '/api/stations/8/bikes'], 0)
+```
+
+It is much like `mutate`, with three differences: it is done at once and returns nothing, it takes no
+function, and it does not wait for writes that are running. For a change that somebody made, use `mutate`.
+
+In both, the value is already expired unless you give it a lifetime.
+
+## Take data out
+
+```tsx forget.ts
+import { query } from './query'
+
+await query.forget('/api/stations/7')
+await query.forget(['/api/stations/7', '/api/stations/8'])
+await query.forget(/^\/api\/stations/)
+
+// Everything.
+await query.forget()
+```
+
+`forget` removes answers and leaves requests alone. If one is running, its answer is stored when it arrives. To
+be sure that nothing comes back, stop the requests first. This is what you want when somebody signs out:
+
+```tsx signOut.ts
+import { query } from './query'
+
+export async function signOut() {
+  query.abort()
+  await query.forget()
+}
+```
+
+## What is shared
+
+The cache does not copy anything. Every reader gets the same object, and so does the function you give to
+`mutate`. Treat data as read-only: a sort in place in one component changes the list in all of them, without
+telling React. Use `toSorted`, `map` or a spread, which return something new.
+
+## Bring your own storage
+
+By default the items are in a `Map`. Anything with `get`, `set`, `delete` and `keys` works as well. Here is a
+cache that keeps the last hundred answers:
+
+```tsx limited.ts
+import { createQuery, type Cache, type ItemsCacheItem } from '@studiolambda/query'
+
+function createLimitedCache(limit: number): Cache<ItemsCacheItem> {
+  const items = new Map<string, ItemsCacheItem>()
+
+  return {
+    get: (key) => items.get(key),
+    set(key, value) {
+      // The newest is always the last one.
+      items.delete(key)
+      items.set(key, value)
+
+      const [oldest] = items.keys()
+
+      if (items.size > limit && oldest !== undefined) {
+        items.delete(oldest)
+      }
+    },
+    delete: (key) => void items.delete(key),
+    keys: () => items.keys(),
+  }
+}
+
+export const query = createQuery({ itemsCache: createLimitedCache(100) })
+```
+
+The methods have to answer at once, so a database that works with promises does not fit. An item holds a
+**promise** of its value and not the value, so storage that writes text has to wait for it first.
+
+`query.caches()` returns both stores, for a panel of your own that shows what is inside. Writing to them
+directly skips every event and check, so components will not notice.
+
+## Several caches
+
+Each call to `createQuery` makes a cache that shares nothing with the others. That suits an app that talks to
+two services. Pass the second one to a hook with the `query` option, or put a second provider around the part
+that uses it.

@@ -1,0 +1,71 @@
+export const title = 'Transitions'
+export const description =
+  'Update several components together, and show one sign that something is on its way.'
+
+Query shows new data inside a [React transition](https://react.dev/reference/react/useTransition). This keeps
+the page responsive during an update, and it is where `isPending` comes from.
+
+By default every `useQuery` has a transition of its own. If three components refresh, each one knows only
+about itself, and each may show its own sign of progress.
+
+## Share one transition
+
+`QueryTransition` gives one transition to every query below it. `isPending` is then the same for all of them,
+and you can show it once:
+
+```tsx Dashboard.tsx
+import { type ReactNode, useTransition } from 'react'
+import { QueryTransition } from '@studiolambda/query/react'
+
+export function Dashboard({ children }: { readonly children: ReactNode }) {
+  const [isPending, startTransition] = useTransition()
+
+  return (
+    <QueryTransition isPending={isPending} startTransition={startTransition}>
+      <main aria-busy={isPending} style={{ opacity: isPending ? 0.6 : 1 }}>
+        {children}
+      </main>
+    </QueryTransition>
+  )
+}
+```
+
+Always pass both values of the same `useTransition`. It works well around things that change together, such
+as the panels of a dashboard.
+
+## Leave one out
+
+Something that refreshes every few seconds would dim the whole dashboard each time. `ignoreTransitionContext`
+gives it back a transition of its own:
+
+```tsx LiveCount.tsx
+import { useQuery } from '@studiolambda/query/react'
+
+export function LiveCount() {
+  const { data } = useQuery<number>('/api/stations/7/bikes', { ignoreTransitionContext: true })
+
+  return <strong>{data}</strong>
+}
+```
+
+The same prop on `QueryProvider` does it for every query below.
+
+## Read it from anywhere below
+
+`useQueryTransitionContext` returns the shared transition, for a progress bar in the header, for example. Without
+a `QueryTransition` above, both of its values are `undefined`.
+
+```tsx ProgressBar.tsx
+import { useQueryTransitionContext } from '@studiolambda/query/react'
+
+export function ProgressBar() {
+  const { isPending = false } = useQueryTransitionContext()
+
+  return isPending ? <progress aria-label="Updating" /> : null
+}
+```
+
+## What isPending is not
+
+`isPending` is about updates to a screen that already has data. During the first load the component does not
+render at all, so nothing can read it: that is what the `Suspense` fallback is for.

@@ -1,0 +1,125 @@
+export const title = 'Events and streams'
+export const description = 'Follow what happens to a key, from a listener or from a loop.'
+
+Everything that happens to a key is an event. The React hooks are built on them, and you can use the same
+ones for a log, a title in the browser tab, or an interface without React.
+
+## The events
+
+| Event        | When                                        | `detail`              |
+| ------------ | ------------------------------------------- | --------------------- |
+| `refetching` | A request started                           | A promise of the data |
+| `resolved`   | A request succeeded and its data was stored | The data              |
+| `error`      | A request failed                            | The error             |
+| `aborted`    | A request was stopped                       | The reason            |
+| `mutating`   | A write started                             | A promise of the data |
+| `mutated`    | A write succeeded                           | The data              |
+| `hydrated`   | Data was put in with `hydrate`              | The data              |
+| `forgotten`  | Data was removed                            | The data it had       |
+
+A request whose answer no longer counts, because of a write or a newer request, says nothing when it ends.
+
+## Listen
+
+`subscribe` calls you for one event of one key. It returns a function that stops it.
+
+```tsx listen.ts
+import { createQuery } from '@studiolambda/query'
+
+const query = createQuery()
+
+const stop = query.subscribe(
+  '/api/stations/7/bikes',
+  'resolved',
+  function ({ detail }: CustomEventInit<number>) {
+    document.title = `${detail} bikes`
+  }
+)
+
+// Later.
+stop()
+```
+
+Write the type of the event as here. With `subscribe<number>` alone, TypeScript takes the detail of every event
+for a promise, which is right for `refetching` and `mutating` only.
+
+If a request is already running when you listen to `refetching`, you are told about it, so you cannot miss it. The
+other listeners of that key hear it again too. When you count requests, compare the promise in `detail`: it is the
+same one for the same request.
+
+## Wait for one
+
+`once` is a promise of the next event:
+
+```tsx once.ts
+import { createQuery } from '@studiolambda/query'
+
+const query = createQuery()
+
+const { detail } = await query.once<number>('/api/stations/7/bikes', 'resolved')
+
+console.log(`The first count was ${detail}`)
+```
+
+It waits forever if the event never comes. Pass a signal to give up, which rejects with its reason:
+
+```tsx once-timeout.ts
+import { createQuery } from '@studiolambda/query'
+
+const query = createQuery()
+
+await query.once('/api/stations/7/bikes', 'resolved', AbortSignal.timeout(5000))
+```
+
+`next` waits for the next **request** and returns its data. It also takes several keys, as a list or
+as an object, and gives back the same shape:
+
+```tsx next.ts
+import { createQuery } from '@studiolambda/query'
+
+interface Screen {
+  readonly bikes: number
+  readonly weather: string
+}
+
+const query = createQuery()
+
+const { bikes, weather } = await query.next<Screen>({
+  bikes: '/api/stations/7/bikes',
+  weather: '/api/weather',
+})
+```
+
+## Loop over them
+
+`sequence` gives every event of one kind, and `stream` the data of every request:
+
+```tsx loop.ts
+import { createQuery } from '@studiolambda/query'
+
+const query = createQuery()
+const key = '/api/stations/7/bikes'
+
+setInterval(() => void query.query(key).catch(console.error), 30_000)
+
+for await (const { detail } of query.sequence<number>(key, 'resolved')) {
+  console.log(`${detail} bikes at ${new Date().toLocaleTimeString()}`)
+}
+```
+
+None of these start a request. They tell you about the ones that others start, which here is the interval.
+
+Two things to know before you choose:
+
+- **`stream` ends with an error** when a request fails, as any loop does when it throws. `sequence` with
+  `resolved` skips failures and goes on.
+- **Nothing is kept while your code is busy.** An event that arrives while the loop is working on the one
+  before is lost. When you need every one of them, use `subscribe`.
+
+## Send your own
+
+`emit` sends an event by hand. It only tells the listeners, and stores nothing. You need it when you connect Query
+to something else, and hardly ever otherwise.
+
+All events go through an `EventTarget` that `query.events()` returns, under names such as
+`resolved:/api/stations/7/bikes`.

@@ -1,0 +1,139 @@
+export const title = 'React reference'
+export const description = 'Everything that @studiolambda/query/react exports.'
+
+```tsx partial
+import { QueryProvider, useQuery } from '@studiolambda/query/react'
+```
+
+It needs React 19.2 or later. Everything here belongs in a client component.
+
+## Hooks
+
+Every hook that takes a key also takes options. `query` picks a cache other than that of the provider.
+
+### useQuery
+
+```tsx partial
+useQuery<T>(key: string, options?: ResourceOptions<T>): Resource<T>
+```
+
+Reads a key, and suspends until there is data. It returns what the three hooks below return, together.
+
+Its options are those [of a read](/guides/core-reference/#options-of-a-read), `query`, and:
+
+| Option                    | Type      | Default                          |                                                       |
+| ------------------------- | --------- | -------------------------------- | ----------------------------------------------------- |
+| `clearOnForget`           | `boolean` | That of the provider, or `false` | Asks again when the key is forgotten.                 |
+| `ignoreTransitionContext` | `boolean` | That of the provider, or `false` | Uses a transition of its own, and not the shared one. |
+
+### useQueryBasic
+
+```tsx partial
+useQueryBasic<T>(key: string, options?: BasicResourceOptions<T>): { data: T; isPending: boolean }
+```
+
+Reads a key, with the same options as `useQuery`, and nothing else.
+
+### useQueryActions
+
+```tsx partial
+useQueryActions<T>(key: string, options?: QueryActionsOptions<T>): QueryActions<T>
+```
+
+| Name                      |                                                                                     |
+| ------------------------- | ----------------------------------------------------------------------------------- |
+| `refetch(options?)`       | Reads the key again, with `stale: false` by default. `{ fresh: true }` always asks. |
+| `mutate(value, options?)` | Writes to the key.                                                                  |
+| `forget()`                | Removes the key.                                                                    |
+
+It does not read the data, so it never suspends.
+
+### useQueryStatus
+
+```tsx partial
+useQueryStatus(key: string, options?: { query?: Query }): Status
+```
+
+| Name           | Type      |                                                                          |
+| -------------- | --------- | ------------------------------------------------------------------------ |
+| `expiresAt`    | `Date`    | When the data stops being fresh. The current time when there is no data. |
+| `isExpired`    | `boolean` | Turns `true` when that moment passes, and stays so.                      |
+| `isRefetching` | `boolean` | Between the start of a request and its end.                              |
+| `isMutating`   | `boolean` | Between the start of a write and its end.                                |
+
+These come from events. After an `abort`, `isRefetching` stays `true` until the next request ends.
+
+### useQueryPrefetch
+
+```tsx partial
+useQueryPrefetch(keys: readonly string[], options?: { query?: Query }): void
+```
+
+Reads several keys when the component mounts, and when the list is a different array. It does not catch failures.
+
+### useQueryInstance
+
+```tsx partial
+useQueryInstance(options?: { query?: Query }): Query
+```
+
+Returns the cache in its options, or that of the provider. Throws `ErrNoQueryInstanceFound` when there is neither.
+
+### useQueryContext
+
+```tsx partial
+useQueryContext(): ContextValue
+```
+
+Returns what the provider was given: `query`, `clearOnForget` and `ignoreTransitionContext`.
+
+### useQueryTransitionContext
+
+```tsx partial
+useQueryTransitionContext(): { isPending?: boolean; startTransition?: TransitionStartFunction }
+```
+
+Returns the shared transition. Both are `undefined` without a `QueryTransition` above.
+
+## Components
+
+### QueryProvider
+
+| Prop                      | Type        | Default     |                                  |
+| ------------------------- | ----------- | ----------- | -------------------------------- |
+| `query`                   | `Query`     | A new cache | The cache for everything below.  |
+| `clearOnForget`           | `boolean`   | `false`     | The default for the hooks below. |
+| `ignoreTransitionContext` | `boolean`   | `false`     | The default for the hooks below. |
+| `children`                | `ReactNode` |             |                                  |
+
+While mounted, it listens to the [channel](/guides/tabs/) of the cache, if it has one. It does not abort anything when it
+unmounts.
+
+### QueryTransition
+
+| Prop              | Type                      |                                               |
+| ----------------- | ------------------------- | --------------------------------------------- |
+| `isPending`       | `boolean`                 | Required. The first value of `useTransition`. |
+| `startTransition` | `TransitionStartFunction` | Required. The second one, of the same call.   |
+| `children`        | `ReactNode`               |                                               |
+
+### QueryPrefetch
+
+| Prop       | Type                | Default              |                                    |
+| ---------- | ------------------- | -------------------- | ---------------------------------- |
+| `keys`     | `readonly string[]` |                      | Required. What to read on mount.   |
+| `query`    | `Query`             | That of the provider | The cache.                         |
+| `children` | `ReactNode`         |                      | Rendered at once, without waiting. |
+
+### QueryPrefetchTags
+
+The same as `QueryPrefetch`, and it renders a `<link rel="preload" as="fetch">` for each key. Any other attribute of a
+`link` goes to all of them.
+
+## Contexts and types
+
+`Context` and `TransitionContext` are the contexts behind the providers. You need them only to write a provider of your
+own.
+
+`Resource<T>` and `ResourceOptions<T>` are the result and the options of `useQuery`. The other hooks and components export
+theirs in the same way: `BasicResource`, `QueryActions`, `Status`, `QueryProviderProps`, and so on.

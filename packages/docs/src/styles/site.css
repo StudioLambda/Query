@@ -1,0 +1,83 @@
+/* What the components leave to the site. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
+.footer {
+  padding-block: clamp(3rem, 6vw, 6rem) 16px;
+}
+
+/* On a phone the icon says it. */
+.search-word {
+  @media (width < 700px) {
+    display: none;
+  }
+}
+
+.search-key {
+  display: none;
+  margin-inline-start: 6px;
+  color: var(--λ-color-soft);
+
+  @media (width >= 900px) and (hover: hover) {
+    display: inline;
+  }
+}
+
+/* A line of text that is comfortable to read, with the code as wide. */
+.guide {
+  max-width: 44rem;
+
+  /* CodeBlock removes the space that Prose gives to a figure. */
+  & .code {
+    margin-block-start: var(--λ-space-medium);
+  }
+}
+
+/* Only where it fits beside the guide, which is where AppShell puts it there. */
+.contents {
+  @media (width < 1024px) {
+    display: none;
+  }
+}
+
+.code {
+  --shiki-foreground: var(--λ-color-ink);
+  --shiki-background: transparent;
+  --shiki-token-comment: var(--λ-color-soft);
+  --shiki-token-keyword: var(--λ-color-soft);
+  --shiki-token-punctuation: var(--λ-color-soft);
+  --shiki-token-constant: var(--λ-color-ink);
+  --shiki-token-function: var(--λ-color-ink);
+  --shiki-token-link: var(--λ-color-ink);
+  --shiki-token-parameter: var(--λ-color-ink);
+  --shiki-token-string: var(--λ-color-ink);
+  --shiki-token-string-expression: var(--λ-color-ink);
+
+  & [style*='token-function'] {
+    font-weight: 600;
+  }
+}
+
+/* As tall as the number that replaces it. */
+.reader {
+  height: 104px;
+}
+
+/* Holds four events from the start, so that they do not push the page down. */
+.history {
+  min-height: 236px;
+}
+
+.index {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

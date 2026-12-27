@@ -1,0 +1,163 @@
+export const title = 'Changing data'
+export const description =
+  'Write to the cache, show a change before the server confirms it, and recover when it says no.'
+
+`mutate` writes a value to a key. Every component that reads the key shows it at once. It does not send
+anything to your server: that is a request of your own, and this guide shows how to combine the two.
+
+## Write a value
+
+Give the new value, or a function that receives the current one:
+
+```tsx write.ts
+import { createQuery } from '@studiolambda/query'
+
+const query = createQuery()
+
+await query.mutate('/api/stations/7/bikes', 4)
+await query.mutate<number>('/api/stations/7/bikes', (bikes = 0) => bikes - 1)
+```
+
+The function receives `undefined` when the cache has nothing, so give the parameter a default. Return a new
+object, and never change the one you received, since every reader shares it.
+
+## Send it, then show the answer
+
+The simplest way is to let the server answer with the new state, and write that. The function can be async,
+and readers keep the old value until it settles.
+
+```tsx rename.ts
+import { createQuery } from '@studiolambda/query'
+
+interface Station {
+  readonly name: string
+  readonly bikes: number
+}
+
+const query = createQuery()
+
+export function renameStation(key: string, name: string) {
+  return query.mutate<Station>(
+    key,
+    async function () {
+      const response = await fetch(key, { method: 'PATCH', body: JSON.stringify({ name }) })
+
+      if (!response.ok) {
+        throw new Error('The name was not saved')
+      }
+
+      return response.json()
+    },
+    { expiration: () => 10_000 }
+  )
+}
+```
+
+If the function throws, nothing is written, the promise of `mutate` rejects, and the old value stays. There
+is nothing to roll back.
+
+## Show it first, then send it
+
+For something small, such as a like or a counter, waiting feels slow. Write the value you expect, send
+the request, and finish with what the server says:
+
+```tsx TakeBike.tsx
+import { useQueryActions } from '@studiolambda/query/react'
+
+export function TakeBike({ id }: { readonly id: string }) {
+  const { mutate, refetch } = useQueryActions<number>(`/api/stations/${id}/bikes`)
+
+  async function take() {
+    await mutate((bikes = 0) => bikes - 1, { expiration: () => 10_000 })
+
+    try {
+      await fetch(`/api/stations/${id}/take`, { method: 'POST' })
+    } finally {
+      await refetch({ fresh: true })
+    }
+  }
+
+  return <button onClick={() => void take().catch(console.error)}>Take a bike</button>
+}
+```
+
+The `finally` is what makes it safe. If the request failed, the last line replaces the guess with the truth,
+so you never have to remember the old value and put it back.
+
+## Give a write a lifetime
+
+A value you write **is already expired** unless you pass `expiration`. The idea is that a local write is a
+guess, so the next read should check it.
+
+In React, the next read is the render that shows your change. So without a lifetime, a request leaves right
+away, and it can reach the server before your own request does. The old value then comes back for a moment.
+In both examples above, `expiration` gives the server time to answer.
+
+| You write                                     | Pass                             |
+| --------------------------------------------- | -------------------------------- |
+| A guess, with a request of your own behind it | Longer than that request takes   |
+| The answer of the server                      | The lifetime you use for reading |
+| Something that should be checked right away   | Nothing                          |
+
+## Writes happen in order
+
+Writes to the same key wait for each other. Each function receives the result of the one before, even if
+they were called in the same instant, so no update is lost:
+
+```tsx order.ts
+import { createQuery } from '@studiolambda/query'
+
+const query = createQuery()
+const key = 'bikes'
+
+query.hydrate(key, 8)
+
+await Promise.all([
+  query.mutate<number>(key, (bikes = 0) => bikes - 1),
+  query.mutate<number>(key, (bikes = 0) => bikes - 1),
+])
+
+console.log(await query.snapshot(key)) // 6
+```
+
+A write that fails does not stop the ones behind it. Writes to different keys do not wait for each other.
+
+> Do not wait for a second write to the same key from inside the function of the first. The second one waits
+> for the first to finish, and the first would wait for the second.
+
+## Slow answers cannot undo a write
+
+If a request was already running when you write, its answer is older than your change. Query gives the answer to
+whoever was waiting for that request, and leaves the cache alone. You never have to abort a request
+before a write.
+
+## Update related data
+
+A write reaches one key. When a change affects others, such as a list that contains the item, write to
+them as well, or ask for them again:
+
+```tsx related.ts
+import { createQuery } from '@studiolambda/query'
+
+interface Station {
+  readonly id: string
+  readonly name: string
+}
+
+const query = createQuery()
+
+export async function saveStation(station: Station) {
+  const expiration = () => 10_000
+
+  await query.mutate(`/api/stations/${station.id}`, station, { expiration })
+
+  await query.mutate<readonly Station[]>(
+    '/api/stations',
+    (stations = []) => stations.map((other) => (other.id === station.id ? station : other)),
+    { expiration }
+  )
+}
+```
+
+When you cannot tell what a change affects, `query.query(key, { fresh: true })` for the keys on the screen is
+simpler, and always right.
