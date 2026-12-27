@@ -1,0 +1,94 @@
+export const title = 'Keys'
+export const description = 'A key names a piece of data. The same key means the same data.'
+
+A key is a string, and it is the only thing that identifies a piece of data in the cache. Two components that
+use the same key share one request, one value and every update. Two that use different keys share nothing.
+
+## Use the address when you can
+
+The default fetcher requests the key, so for a JSON API the address is the natural key:
+
+```tsx partial
+useQuery<Station>('/api/stations/7')
+useQuery<Station[]>('/api/stations?city=girona&sort=distance')
+```
+
+It has a nice side effect. The key already contains everything the answer depends on, so it cannot be wrong.
+
+## Put everything the answer depends on in the key
+
+Query compares keys and nothing else. It does not look at the fetcher, or at the variables around it. Here
+both calls have the key `stations`, so the second one gets the stations of Girona:
+
+```tsx partial
+// Wrong: the city is not part of the key.
+useQuery('stations', { fetcher: () => getStations('girona') })
+useQuery('stations', { fetcher: () => getStations('lleida') })
+```
+
+If the answer changes with the city, the language or the person who is signed in, the key has to change too.
+
+## Build keys in one place
+
+Typing keys by hand works until the order of two parameters differs, and then the same data is in the cache
+twice. A few small functions prevent that, and give you one place to look when an address changes:
+
+```tsx keys.ts
+interface StationFilters {
+  readonly city: string
+  readonly page?: number
+}
+
+export const stationKeys = {
+  one: (id: string) => `/api/stations/${encodeURIComponent(id)}`,
+  bikes: (id: string) => `/api/stations/${encodeURIComponent(id)}/bikes`,
+  list: ({ city, page = 1 }: StationFilters) =>
+    `/api/stations?${new URLSearchParams({ city, page: String(page) })}`,
+}
+```
+
+`URLSearchParams` writes the parameters in the order you give them, so the same filters always make the same
+key.
+
+## Keys that are not addresses
+
+A key can be any string, as long as your fetcher knows what to do with it. A short prefix keeps different
+kinds of data apart:
+
+```tsx query.ts
+import { createQuery } from '@studiolambda/query'
+
+export const query = createQuery({
+  async fetcher(key, { signal }) {
+    const [kind, id] = key.split(':')
+
+    switch (kind) {
+      case 'station':
+        return fetch(`https://bikes.example/v2/station?id=${id}`, { signal }).then((response) =>
+          response.json()
+        )
+      case 'draft':
+        return JSON.parse(localStorage.getItem(`draft-${id}`) ?? 'null')
+      default:
+        throw new Error(`No fetcher for the key ${key}`)
+    }
+  },
+})
+```
+
+## Work on many keys at once
+
+`forget` also accepts a list or a regular expression, so keys that start alike can be removed together:
+
+```tsx forget.ts
+import { query } from './query'
+
+// Every station, and every list of stations.
+await query.forget(/^station:/)
+```
+
+## The type goes with the key
+
+TypeScript cannot know what an address returns, so you say it with `useQuery<Station>(key)`. Nothing checks it
+while the app runs. When an API is not yours, validate the answer in the fetcher, where a wrong one becomes an
+error like any other. [Fetching and freshness](/guides/fetching/#check-what-comes-back) has an example.

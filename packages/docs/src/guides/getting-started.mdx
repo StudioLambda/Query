@@ -1,0 +1,105 @@
+export const title = 'Getting started'
+export const description = 'Install Query, give it to your app, and read your first piece of data.'
+
+Query keeps the answers of async functions, such as requests to an API. You ask for data by a **key**, a
+plain string. The first one to ask starts a request, and everyone else who asks for the same key gets the
+same answer.
+
+This guide builds a small screen that shows how many bikes are left at a station.
+
+## Install
+
+```bash
+npm install @studiolambda/query
+```
+
+The package has two parts:
+
+- `@studiolambda/query` is the cache itself. It has no dependencies and knows nothing about React.
+- `@studiolambda/query/react` has the hooks and components. It needs React 19.2 or later.
+
+## Create the cache
+
+Create one cache for the whole app, in a file of its own, so that every part of the app can import it.
+
+```tsx query.ts
+import { createQuery } from '@studiolambda/query'
+
+export const query = createQuery()
+```
+
+With no options, a key is treated as the address of a JSON endpoint: Query calls `fetch(key)`, fails when the
+status is not a success, and parses the body. An answer counts as fresh for two seconds. You can change
+both, and [Fetching and freshness](/guides/fetching/) says how.
+
+## Give it to React
+
+`QueryProvider` makes the cache available to every hook below it.
+
+```tsx main.tsx
+import { createRoot } from 'react-dom/client'
+import { QueryProvider } from '@studiolambda/query/react'
+import { query } from './query'
+import { StationPage } from './StationPage'
+
+createRoot(document.getElementById('root')!).render(
+  <QueryProvider query={query}>
+    <StationPage />
+  </QueryProvider>
+)
+```
+
+> Always pass a cache that you created outside of a component. Without the `query` prop, the provider makes
+> one of its own, and nothing outside of React can then reach it.
+
+## Read some data
+
+`useQuery` returns the data itself. There is no `isLoading` to check and no `undefined` to guard against,
+because a component that is still waiting does not render. React shows the nearest `Suspense` fallback
+instead, and when the request fails, the nearest error boundary.
+
+```tsx StationPage.tsx
+import { Suspense } from 'react'
+import { ErrorBoundary } from 'react-error-boundary'
+import { useQuery } from '@studiolambda/query/react'
+
+interface Station {
+  readonly name: string
+  readonly bikes: number
+}
+
+function Bikes({ id }: { readonly id: string }) {
+  const { data } = useQuery<Station>(`/api/stations/${id}`)
+
+  return (
+    <p>
+      {data.bikes} bikes at {data.name}
+    </p>
+  )
+}
+
+export function StationPage() {
+  return (
+    <ErrorBoundary fallback={<p>The station did not answer.</p>}>
+      <Suspense fallback={<p>Looking for bikes…</p>}>
+        <Bikes id="7" />
+      </Suspense>
+    </ErrorBoundary>
+  )
+}
+```
+
+`react-error-boundary` is a small package that saves you from writing a class. Any error boundary works.
+
+## See it share
+
+Render `<Bikes id="7" />` a second time anywhere below the provider. Both show the same number, and the
+network panel of the browser still shows a single request. This is the point of the library: a component can
+ask for exactly what it needs, right where it needs it, and does not have to know who else asked.
+
+## Where to go next
+
+- [Keys](/guides/keys/) explains how to name your data.
+- [Fetching and freshness](/guides/fetching/) covers your own fetcher, and when data is asked for again.
+- [Changing data](/guides/mutations/) shows how to update what is on the screen.
+- [Query in React](/guides/react/) goes through everything `useQuery` returns.

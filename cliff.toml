@@ -6,3 +6,15 @@ header = """
 [git]
 tag_pattern = "v[0-9].*"
 filter_commits = true
+# The documentation site is not published, so its commits release nothing.
+include_paths = ["packages/query/**"]
+commit_parsers = [
+  # A breaking change releases whatever its type is.
+  { field = "breaking", pattern = "true", group = "<!-- 0 -->💥 Breaking changes" },
+  { message = "^feat", group = "<!-- 1 -->🚀 Features" },
+  { message = "^fix", group = "<!-- 2 -->🐛 Bug fixes" },
+  { message = "^perf", group = "<!-- 3 -->⚡ Performance" },
+  { message = "^refactor", group = "<!-- 4 -->🚜 Refactor" },
+  { message = "^revert", group = "<!-- 5 -->◀️ Revert" },
+]
+

@@ -6,6 +6,12 @@ Guidelines for AI coding agents working in this repository.
 
 `@studiolambda/query` is a lightweight, isomorphic, framework-agnostic async data management library (SWR-style). It has bindings for React 19+ and Solid.js.
 
+It is an npm workspace with two packages:
+
+- **`packages/query`** is the library, published as `@studiolambda/query`. Paths in this file are inside it
+  unless they say otherwise.
+- **`packages/docs`** is the documentation site, private, served at [query.λ.studio](https://query.xn--wxa.studio).
+
 ## Build/Lint/Test Commands
 
 ```bash
@@ -16,12 +22,12 @@ npm install
 npm test
 
 # Run tests in watch mode
-npm run dev
+npm run dev --workspace packages/query
 
-# Run a single test file
+# Run a single test file, from packages/query
 npx vitest run src/query/query.test.ts
 
-# Run tests matching a pattern
+# Run tests matching a pattern, from packages/query
 npx vitest run -t "can query resources"
 
 # Run with coverage
@@ -36,23 +42,43 @@ npm run format
 # Check formatting
 npm run format:check
 
-# Build (runs format:check and lint first)
+# Build the library, then the site
 npm run build
 
-# Build without checks
-npm run build:only
+# Check the types of the site and of every example in the guides (build first)
+npm run typecheck
+
+# Work on the site
+npm run dev
 ```
 
 ## Directory Structure
 
 ```
-src/
-  query/       # Core library (framework-agnostic)
-  react/       # React bindings
-    hooks/     # useQuery, useQueryBasic, etc.
-    components/# QueryProvider, QueryPrefetch, etc.
-  solid/       # Solid.js bindings (partial)
+packages/
+  query/src/
+    query/       # Core library (framework-agnostic)
+    react/       # React bindings
+      hooks/     # useQuery, useQueryBasic, etc.
+      components/# QueryProvider, QueryPrefetch, etc.
+    solid/       # Solid.js bindings (partial)
+  docs/src/
+    guides/      # One MDX file for each guide
+    pages/       # The landing page, the guide page, the 404
+    demo/        # The live demo of the landing page
+    examples/    # The code that the landing page prints
+    components/  # The header, the sidebar, the search
+    site.ts      # The name, the address and the order of the guides
 ```
+
+## Documentation Site
+
+- It is a static site: Vite with React Server Components, and components from `@studiolambda/design` only.
+- When the behavior of the library changes, update its guide in `packages/docs/src/guides` in the same change.
+- To add a guide, write `src/guides/<slug>.mdx` with a `title` and a `description`, and add the slug to `site.ts`.
+- A ` ```tsx App.tsx ` block is a file that the other blocks of the guide can import, and `npm run typecheck` checks
+  it against the built library. Mark a block that is not a whole module as ` ```tsx partial `.
+- Cloudflare Pages builds the site from `main`, with `npm run build` and the output in `packages/docs/dist/client`.
 
 ## Code Style
 
@@ -201,15 +227,17 @@ This project uses [Conventional Commits](https://www.conventionalcommits.org/) a
 
 ## CI/CD
 
-The project uses a single GitHub Actions workflow (`main.yml`) with three jobs:
+The project uses a single GitHub Actions workflow (`main.yml`) with two jobs:
 
-1. **check** — lint, format check, tests
-2. **build** — verifies the build succeeds (depends on check)
-3. **release** — version bump, changelog, npm publish, GitHub Release (depends on build, only on push to main)
+1. **check**: format check, lint, tests, build, type check
+2. **release**: version bump, changelog, npm publish, GitHub Release (only on push to main)
 
-The `build` job verifies PRs and pushes after `check` passes. The release job builds again from scratch before publishing because GitHub Actions jobs don't share artifacts between runners.
+Only commits that touch `packages/query` can release, and only `feat`, `fix`, `perf`, `refactor`, `revert` or a
+breaking change. `cliff.toml` holds these rules. The site never releases.
 
-`npm publish` uses `--ignore-scripts` to avoid double-building (the release job already ran `build:only` before publishing, so `prepack` is unnecessary).
+npm trusts the workflow through OIDC, so there is no token. It matches the repository and the file name, so renaming
+`main.yml` breaks publishing until it is set again on npm. The job publishes before it pushes the tag: when npm
+refuses, nothing has changed and it can run again.
 
 ## Environment
 

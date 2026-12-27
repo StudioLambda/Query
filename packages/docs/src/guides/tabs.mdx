@@ -1,0 +1,81 @@
+export const title = 'Several tabs'
+export const description = 'Tell the other tabs of your app when something changes.'
+
+Each tab has a cache of its own. With a
+[`BroadcastChannel`](https://developer.mozilla.org/en-US/docs/Web/API/BroadcastChannel), a change in one tab can
+reach the others. This is off by default, and you decide which caches talk to each other.
+
+## Connect them
+
+Create a channel and give it to the cache. Every tab that uses the same name is connected.
+
+```tsx query.ts
+import { createQuery, type BroadcastPayload } from '@studiolambda/query'
+
+const channel = new BroadcastChannel('bikes')
+
+export const query = createQuery({ broadcast: channel })
+
+// Keeps what the other tabs report, for as long as an answer lasts here.
+channel.addEventListener('message', function ({ data }: MessageEvent<BroadcastPayload>) {
+  const [, event, key] = data.event.match(/^(\w+):(.*)$/s) ?? []
+  const { items } = query.caches()
+
+  if (key === undefined) {
+    return
+  }
+
+  if (event === 'forgotten') {
+    items.delete(key)
+    return
+  }
+
+  items.set(key, {
+    item: Promise.resolve(data.detail),
+    expiresAt: new Date(Date.now() + 10_000),
+  })
+})
+```
+
+`QueryProvider` listens to the channel of its cache while it is mounted, and passes on what it hears to the
+components.
+
+**The second half is not optional in React.** Query sends the _event_ to the other tabs, and does not write to
+their caches. A component would show the new value for an instant and then return to the one in its own cache. The
+listener above stores the value first. Add it before the provider mounts, as in this file, so that it runs
+before the components hear about it.
+
+## What is sent
+
+Four events travel: `resolved`, `mutated`, `hydrated` and `forgotten`, with their data. The others describe work
+in progress, and mean nothing in another tab.
+
+The data is copied as `structuredClone` does it. Something that cannot be copied, such as a function, is not
+sent, and you get no error.
+
+## Keep people apart
+
+A channel reaches **every** tab of the same origin. If two people can be signed in in different tabs, or your app has
+workspaces, put that in the name, so that data never crosses over:
+
+```tsx channels.ts
+import { createQuery } from '@studiolambda/query'
+
+export function createWorkspaceQuery(userId: string, workspaceId: string) {
+  const channel = new BroadcastChannel(`bikes:${userId}:${workspaceId}`)
+
+  return { query: createQuery({ broadcast: channel }), close: () => channel.close() }
+}
+```
+
+The name is not a secret, and any script of your origin can listen. It separates data. It does not protect it.
+
+## Close it
+
+The channel is yours. Query never closes it, and neither does the provider. Call `close` when the cache is no
+longer used, such as after signing out. The tab that lives as long as the page does not need it.
+
+## Without React
+
+`query.subscribeBroadcast()` starts listening to the channel, and returns a function that stops. It does nothing
+when there is no channel.

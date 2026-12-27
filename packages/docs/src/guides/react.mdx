@@ -1,0 +1,182 @@
+export const title = 'Query in React'
+export const description =
+  'Everything useQuery returns, the smaller hooks behind it, and how to place your boundaries.'
+
+## What useQuery returns
+
+```tsx Station.tsx
+import { useQuery } from '@studiolambda/query/react'
+
+interface StationData {
+  readonly name: string
+  readonly bikes: number
+}
+
+export function Station({ id }: { readonly id: string }) {
+  const { data, isPending, refetch } = useQuery<StationData>(`/api/stations/${id}`)
+
+  return (
+    <section aria-busy={isPending}>
+      <h2>{data.name}</h2>
+      <p>{data.bikes} bikes left</p>
+      <button onClick={() => void refetch({ fresh: true }).catch(console.error)}>Reload</button>
+    </section>
+  )
+}
+```
+
+| Name           | What it is                                                           |
+| -------------- | -------------------------------------------------------------------- |
+| `data`         | The data. Never a placeholder.                                       |
+| `isPending`    | An update to what is on the screen is on its way.                    |
+| `refetch`      | Reads the key again. Add `{ fresh: true }` to always ask the server. |
+| `mutate`       | Writes to the key, as in [Changing data](/guides/mutations/).        |
+| `forget`       | Removes the key from the cache.                                      |
+| `expiresAt`    | When the data stops being fresh.                                     |
+| `isExpired`    | A hint that the moment has passed.                                   |
+| `isRefetching` | A request for the key is running.                                    |
+| `isMutating`   | A write to the key is running.                                       |
+
+`refetch` without options returns the cached data while it is fresh. This surprises people who put it behind a
+button: a visitor who presses "Reload" wants a request, so pass `fresh`.
+
+The second argument takes the options of a read (`fetcher`, `expiration`, `stale`, `fresh` and
+`removeOnError`) for this component only. They are explained in [Fetching and
+freshness](/guides/fetching/).
+
+## Loading
+
+While there is nothing to show, the component suspends. Where you put `Suspense` decides how much of the page
+waits:
+
+```tsx Boundaries.tsx
+import { Suspense } from 'react'
+import { useQuery } from '@studiolambda/query/react'
+
+function Bikes() {
+  return <p>{useQuery<number>('/api/stations/7/bikes').data} bikes</p>
+}
+
+function Weather() {
+  return <p>{useQuery<string>('/api/weather').data}</p>
+}
+
+export function Page() {
+  return (
+    <>
+      <Suspense fallback={<p>Counting bikes…</p>}>
+        <Bikes />
+      </Suspense>
+      <Suspense fallback={<p>Looking outside…</p>}>
+        <Weather />
+      </Suspense>
+    </>
+  )
+}
+```
+
+With a boundary for each, the faster one shows first. With one around both, they appear together. Make a
+fallback as large as what replaces it, and the page will not jump.
+
+Two `useQuery` calls in the **same** component run one after the other, because the first one suspends before
+the second is reached. Split them into two components, or [start both early](/guides/prefetching/).
+
+Once data is on the screen, a refresh does not bring the fallback back. The old data stays, `isPending` is
+`true`, and the new data replaces it.
+
+## Changing the key
+
+When the key of a mounted component changes, there may be nothing to show for the new one, and the fallback
+returns. To keep the old screen until the new data is there, change the state in a transition:
+
+```tsx StationPicker.tsx
+import { Suspense, useState, useTransition } from 'react'
+import { useQuery } from '@studiolambda/query/react'
+
+function Bikes({ id }: { readonly id: string }) {
+  return <p>{useQuery<number>(`/api/stations/${id}/bikes`).data} bikes</p>
+}
+
+export function StationPicker() {
+  const [id, setId] = useState('7')
+  const [isPending, startTransition] = useTransition()
+
+  return (
+    <div aria-busy={isPending}>
+      {['7', '8', '9'].map((id) => (
+        <button key={id} onClick={() => startTransition(() => setId(id))}>
+          Station {id}
+        </button>
+      ))}
+      <Suspense fallback={<p>Counting…</p>}>
+        <Bikes id={id} />
+      </Suspense>
+    </div>
+  )
+}
+```
+
+## Failing
+
+When the first request for a key fails, `useQuery` throws in the render and the nearest error boundary takes
+over. Once there is data, a refresh that fails changes nothing on the screen. [Errors and
+cancelling](/guides/errors/) covers both, and how to offer a second try.
+
+## Reading only what you need
+
+`useQuery` joins three smaller hooks. Each can be used alone, and then the component renders only for what it
+uses:
+
+- `useQueryBasic` returns `data` and `isPending`.
+- `useQueryActions` returns `refetch`, `mutate` and `forget`. It does not read the data, so the component never
+  suspends or renders again because of it. It suits a button.
+- `useQueryStatus` returns `expiresAt`, `isExpired`, `isRefetching` and `isMutating`. It does not ask for the
+  data either.
+
+```tsx SavingBadge.tsx
+import { useQueryStatus } from '@studiolambda/query/react'
+
+export function SavingBadge({ id }: { readonly id: string }) {
+  const { isMutating } = useQueryStatus(`/api/stations/${id}`)
+
+  return isMutating ? <span role="status">Saving…</span> : null
+}
+```
+
+Treat the status as a hint for the interface. `isExpired` turns `true` when the lifetime ends, and does not turn
+back when newer data arrives. When you need to be exact, compare `expiresAt` with the current time.
+
+## Forgetting
+
+`forget` empties the key. A component that shows it with `useQuery` asks again, and may show its fallback
+while it waits, because there is nothing left to show. To replace data and keep the old on the screen, use
+`refetch({ fresh: true })` instead.
+
+`useQueryBasic` keeps showing what it has after a `forget`. Set `clearOnForget` on the hook or on the
+provider to have it ask again:
+
+```tsx Providers.tsx
+import { type ReactNode } from 'react'
+import { createQuery } from '@studiolambda/query'
+import { QueryProvider } from '@studiolambda/query/react'
+
+const query = createQuery()
+
+export function Providers({ children }: { readonly children: ReactNode }) {
+  return (
+    <QueryProvider query={query} clearOnForget>
+      {children}
+    </QueryProvider>
+  )
+}
+```
+
+## Reaching the cache
+
+`useQueryInstance` returns the cache of the provider, for anything the hooks do not cover. It throws when there
+is no provider. Every hook also accepts a `query` option, which wins over the provider.
+
+## With React Server Components
+
+The hooks need the browser, so a file that uses them starts with `'use client'`. The package does not add
+the directive for you. Put the provider in a client component of your own, and import that from your layout.

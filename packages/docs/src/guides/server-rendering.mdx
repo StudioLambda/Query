@@ -1,0 +1,123 @@
+export const title = 'Server rendering'
+export const description = 'One cache for each request, and the data handed over to the browser.'
+
+Everything in the core runs on a server. Two rules make it safe: every request gets a cache of its own, and
+the browser receives the data that the HTML was made with.
+
+## One cache for each request
+
+In the browser, one cache lives as long as the page. On a server, a module lives as long as the process and
+answers everyone, so a cache at the top of a module **would show the data of one person to another**. Create it
+inside the handler:
+
+```tsx handler.tsx
+import { renderToReadableStream } from 'react-dom/server'
+import { createQuery } from '@studiolambda/query'
+import { App } from './App'
+
+export async function handle(request: Request) {
+  const cookie = request.headers.get('cookie') ?? ''
+
+  const query = createQuery({
+    async fetcher(key, { signal }) {
+      const response = await fetch(new URL(key, request.url), { signal, headers: { cookie } })
+
+      if (!response.ok) {
+        throw new Error(`${key} answered with ${response.status}`)
+      }
+
+      return response.json()
+    },
+  })
+
+  const station = await query.query('/api/stations/7')
+  const stream = await renderToReadableStream(<App query={query} />, {
+    bootstrapModules: ['/client.js'],
+    bootstrapScriptContent: `window.data = ${serialize({ '/api/stations/7': station })}`,
+  })
+
+  return new Response(stream, { headers: { 'content-type': 'text/html' } })
+}
+
+/**
+ * Writes data so that it cannot close the script it is in.
+ */
+function serialize(data: unknown) {
+  return JSON.stringify(data).replaceAll('<', '\\u003c')
+}
+```
+
+The fetcher needs a full address, because a server has no page that `/api/stations/7` could be relative to. It
+also has to pass on the cookies, or the API will not know who is asking.
+
+```tsx App.tsx
+import { Suspense } from 'react'
+import { type Query } from '@studiolambda/query'
+import { QueryProvider, useQuery } from '@studiolambda/query/react'
+
+function Station() {
+  const { data } = useQuery<{ readonly name: string }>('/api/stations/7')
+
+  return <h1>{data.name}</h1>
+}
+
+export function App({ query }: { readonly query: Query }) {
+  return (
+    <QueryProvider query={query}>
+      <Suspense fallback={<p>Loading…</p>}>
+        <Station />
+      </Suspense>
+    </QueryProvider>
+  )
+}
+```
+
+`useQuery` also works on the server without asking first: the component suspends and React streams it when it is
+ready. But the browser would then not have the data and would ask again. Load what the first screen needs before you
+render, as here.
+
+## Hand the data over
+
+In the browser, put the data in the cache **before** React hydrates. The first render then finds the same data
+as the server did:
+
+```tsx client.tsx
+import { hydrateRoot } from 'react-dom/client'
+import { createQuery } from '@studiolambda/query'
+import { App } from './App'
+
+declare global {
+  interface Window {
+    readonly data: Record<string, unknown>
+  }
+}
+
+const query = createQuery()
+
+for (const [key, value] of Object.entries(window.data)) {
+  query.hydrate(key, value, { expiration: () => 10_000 })
+}
+
+hydrateRoot(document.getElementById('root')!, <App query={query} />)
+```
+
+Give the data a lifetime. Hydrated data is otherwise already expired, and every key would be requested again as
+soon as the page loads.
+
+Escape the data as `serialize` does. A station named `</script>` would otherwise end the script, and whatever
+follows would run in the page.
+
+## What does not run on the server
+
+- `QueryPrefetch` and `useQueryPrefetch` work in an effect, which a server never runs.
+- `QueryProvider` listens to [other tabs](/guides/tabs/) in an effect too.
+- Nothing is refreshed after the response is sent. When the visitor leaves early, call `query.abort()` to stop
+  the requests that are still running.
+
+## Outside of React
+
+The core is also useful alone, as a small cache in front of a slow service. There it is fine to share it
+between requests, as long as the data is the same for everyone.
+
+Expired data stays in memory until you remove it. In a process that runs for weeks with ever new keys, call
+`forget` from time to time, or bring [a cache with a limit](/guides/cache/#bring-your-own-storage).

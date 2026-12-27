@@ -1,0 +1,152 @@
+export const title = 'Testing'
+export const description =
+  'Give each test its own cache and its own answers, and there is nothing to mock.'
+
+You rarely need to replace a module or the network. A cache takes its fetcher as an option, so a test can create
+one that answers what it wants.
+
+The examples use [Vitest](https://vitest.dev). The ones with React need a DOM, such as `happy-dom`.
+
+## A cache for each test
+
+```tsx bikes.test.ts
+import { expect, test, vi } from 'vitest'
+import { createQuery } from '@studiolambda/query'
+
+test('two reads share a request', async () => {
+  const fetcher = vi.fn(async () => 8)
+  const query = createQuery({ fetcher })
+
+  const answers = await Promise.all([query.query('bikes'), query.query('bikes')])
+
+  expect(answers).toEqual([8, 8])
+  expect(fetcher).toHaveBeenCalledTimes(1)
+})
+```
+
+Never import the cache of your app into a test. What one test stores would be there for the next, and the
+result would depend on their order.
+
+## A component
+
+Pass the cache through the provider. Wrap the render in an async `act`, so that React finishes what was
+suspended before you look:
+
+```tsx Bikes.test.tsx
+import { act, Suspense } from 'react'
+import { createRoot } from 'react-dom/client'
+import { expect, test } from 'vitest'
+import { createQuery } from '@studiolambda/query'
+import { QueryProvider, useQuery } from '@studiolambda/query/react'
+
+function Bikes() {
+  return <p>{useQuery<number>('bikes').data} bikes</p>
+}
+
+test('shows the bikes, and then a change', async () => {
+  const query = createQuery({ fetcher: async () => 8, expiration: () => 60_000 })
+  const container = document.createElement('div')
+  const root = createRoot(container)
+
+  await act(async () => {
+    root.render(
+      <QueryProvider query={query}>
+        <Suspense fallback="Loading">
+          <Bikes />
+        </Suspense>
+      </QueryProvider>
+    )
+  })
+
+  expect(container.textContent).toBe('8 bikes')
+
+  await act(async () => {
+    await query.mutate('bikes', 7, { expiration: () => 60_000 })
+  })
+
+  expect(container.textContent).toBe('7 bikes')
+
+  await act(async () => root.unmount())
+})
+```
+
+A long lifetime keeps the clock out of the test. Set `globalThis.IS_REACT_ACT_ENVIRONMENT = true` in the setup file,
+or use [Testing Library](https://testing-library.com/react), which does it for you.
+
+## Loading and failing
+
+To see the fallback, hold the answer until you want it:
+
+```tsx loading.test.ts
+import { expect, test } from 'vitest'
+import { createQuery } from '@studiolambda/query'
+
+test('waits for the answer', async () => {
+  const answer = Promise.withResolvers<number>()
+  const query = createQuery({ fetcher: () => answer.promise })
+  const bikes = query.query<number>('bikes')
+
+  expect(query.keys('resolvers')).toEqual(['bikes'])
+
+  answer.resolve(8)
+
+  expect(await bikes).toBe(8)
+  expect(query.keys('resolvers')).toEqual([])
+})
+
+test('a failure is not stored', async () => {
+  const query = createQuery({
+    fetcher: async () => {
+      throw new Error('Closed')
+    },
+  })
+
+  await expect(query.query('bikes')).rejects.toThrow('Closed')
+  expect(query.keys()).toEqual([])
+})
+```
+
+## Data that is already there
+
+When a test is not about loading, skip it. With `hydrate` and a lifetime, the component finds its data and never
+asks:
+
+```tsx hydrated.test.ts
+import { expect, test, vi } from 'vitest'
+import { createQuery } from '@studiolambda/query'
+
+test('uses what is there', async () => {
+  const fetcher = vi.fn()
+  const query = createQuery({ fetcher })
+
+  query.hydrate('bikes', 8, { expiration: () => 60_000 })
+
+  expect(await query.query('bikes')).toBe(8)
+  expect(fetcher).not.toHaveBeenCalled()
+})
+```
+
+## Expiry
+
+For what happens after a lifetime, move the clock and not the test. `vi.useFakeTimers()` also controls `Date`,
+which is what Query compares with:
+
+```tsx expiry.test.ts
+import { afterEach, expect, test, vi } from 'vitest'
+import { createQuery } from '@studiolambda/query'
+
+afterEach(() => void vi.useRealTimers())
+
+test('asks again after ten seconds', async () => {
+  vi.useFakeTimers()
+
+  const fetcher = vi.fn(async () => 8)
+  const query = createQuery({ fetcher, expiration: () => 10_000, stale: false })
+
+  await query.query('bikes')
+  vi.advanceTimersByTime(10_001)
+  await query.query('bikes')
+
+  expect(fetcher).toHaveBeenCalledTimes(2)
+})
+```

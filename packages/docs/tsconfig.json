@@ -1,0 +1,22 @@
+{
+  "include": ["src", "scripts", "vite.config.ts"],
+  "exclude": ["src/guides"],
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "jsx": "react-jsx",
+    "types": ["node", "vite/client", "mdx", "@vitejs/plugin-rsc/types"],
+    "paths": {
+      "docs:*": ["./src/*"]
+    }
+  }
+}

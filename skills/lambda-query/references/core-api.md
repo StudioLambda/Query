@@ -109,7 +109,7 @@ Migration: `createQuery()` callers need no API changes. Hand-written implementat
 - Successful fetches, mutations, and hydration keep the selected promise aligned with committed data. Explicit `query(..., { fresh: true })` still forces a request; retained readers keep successful data until a replacement succeeds.
 - `forget` invalidates matching fresh selections, including pending selections without cached items, but does not abort their transports. Request/cache `configure` changes invalidate selections; notification-only `events`/`broadcast` changes preserve them.
 
-Source checks: `src/query/query.ts`, `src/query/options.ts`, `src/query/resource.test.ts`, and `src/react/hooks/useQueryFresh.test.tsx`.
+Source checks: `packages/query/src/query/query.ts`, `packages/query/src/query/options.ts`, `packages/query/src/query/resource.test.ts`, and `packages/query/src/react/hooks/useQueryFresh.test.tsx`.
 
 ---
 

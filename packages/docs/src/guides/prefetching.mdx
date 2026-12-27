@@ -1,0 +1,118 @@
+export const title = 'Prefetching'
+export const description =
+  'Ask for data before it is needed, so that it is there when the screen opens.'
+
+Asking early is just asking. `query.query(key)` fills the cache, and whoever reads the key later finds the
+answer, or joins the request if it is still running. Give such data a lifetime long enough to still be fresh
+when it is read, since two seconds may not be.
+
+## On hover
+
+A visitor who points at a link usually presses it a few hundred milliseconds later. That is often all the time
+a request needs:
+
+```tsx StationLink.tsx
+import { useQueryInstance } from '@studiolambda/query/react'
+
+export function StationLink({ id }: { readonly id: string }) {
+  const { query } = useQueryInstance()
+
+  function prefetch() {
+    // If it fails, the screen asks again and shows the error itself.
+    void query(`/api/stations/${id}`, { expiration: () => 10_000 }).catch(() => undefined)
+  }
+
+  return (
+    <a href={`/stations/${id}`} onMouseEnter={prefetch} onFocus={prefetch}>
+      Station {id}
+    </a>
+  )
+}
+```
+
+Always add a `catch`. Nobody is waiting for this promise, so a failure would otherwise be reported as an
+unhandled rejection.
+
+With [λ Router](https://router.xn--wxa.studio), put the same call in the `prefetch` of a route. Every link to it can then
+start it.
+
+## Several at once
+
+Two reads in one component run one after the other, because the first suspends. `QueryPrefetch` starts
+all of them as soon as it mounts:
+
+```tsx StationScreen.tsx
+import { Suspense } from 'react'
+import { QueryPrefetch, useQuery } from '@studiolambda/query/react'
+
+// Outside of the component, so that the list is the same on every render.
+const keys = ['/api/stations/7', '/api/stations/7/bikes', '/api/weather']
+
+function Bikes() {
+  return <p>{useQuery<number>('/api/stations/7/bikes').data} bikes</p>
+}
+
+export function StationScreen() {
+  return (
+    <QueryPrefetch keys={keys}>
+      <Suspense fallback={<p>Counting…</p>}>
+        <Bikes />
+      </Suspense>
+    </QueryPrefetch>
+  )
+}
+```
+
+`useQueryPrefetch(keys)` does the same as a hook. A few things to know:
+
+- It runs in an effect, so only in the browser, and after the first render.
+- It asks again whenever the list is a different array. Keep the list outside of the component, or in state.
+- It does not catch failures. When one of the keys may well fail, call `query.query` yourself.
+
+## In the HTML
+
+`QueryPrefetchTags` also renders a `<link rel="preload" as="fetch">` for every key, so the browser can start
+before your script has run. It only makes sense when the keys are addresses:
+
+```tsx Preloaded.tsx
+import { type ReactNode } from 'react'
+import { QueryPrefetchTags } from '@studiolambda/query/react'
+
+const keys = ['/api/stations/7']
+
+export function Preloaded({ children }: { readonly children: ReactNode }) {
+  return (
+    <QueryPrefetchTags keys={keys} crossOrigin="anonymous">
+      {children}
+    </QueryPrefetchTags>
+  )
+}
+```
+
+The browser reuses a preload only for a request made in the same way, with the same credentials and mode. Look at
+the network panel: if an address is there twice, change `crossOrigin` to match your fetcher, or leave the tags
+out. Other attributes of a `link` can be set as well.
+
+## Data you already have
+
+A list often has most of what the detail screen needs. Put it in the cache with `hydrate`, and the screen
+opens at once:
+
+```tsx seed.ts
+import { createQuery } from '@studiolambda/query'
+
+interface Station {
+  readonly id: string
+  readonly name: string
+}
+
+const query = createQuery()
+const stations = await query.query<readonly Station[]>('/api/stations')
+
+for (const station of stations) {
+  query.hydrate(`/api/stations/${station.id}`, station)
+}
+```
+
+Without an `expiration`, hydrated data shows at once and is refreshed on the first read, which is what you want
+here. Only do it when the shape is the same as that of the detail.

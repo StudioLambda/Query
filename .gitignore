@@ -23,3 +23,6 @@ coverage
 *.njsproj
 *.sln
 *.sw?
+
+# Examples of the guides, written by the type check
+packages/docs/.examples

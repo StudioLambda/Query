@@ -104,10 +104,10 @@ Choose scenarios for the behavior being changed; do not add a new evaluation fra
 
 | Change              | Scenarios                                                                                                                 | Existing tests                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Request ownership   | Abort old fetch, start replacement, settle old success/failure; replacement remains owner                                 | `src/query/requestOwnership.test.ts`                                   |
-| Mutation ordering   | Two same-key functional updates; rejection recovery; independent keys; fetch superseded by mutation/hydration             | `src/query/ordering.test.ts`                                           |
-| Broadcast isolation | No implicit channel; scoped delivery; shared provider listener; caller-owned close                                        | `src/react/components/QueryProvider.broadcast.test.tsx`                |
-| Background errors   | Expired stale view survives failure/abort; action still rejects                                                           | `src/react/hooks/useQueryBasic.errors.test.tsx`                        |
-| Fresh Suspense      | Initial retries, siblings, StrictMode, rerenders after expiration, final release/remount, invalidation, instance defaults | `src/react/hooks/useQueryFresh.test.tsx`, `src/query/resource.test.ts` |
+| Request ownership   | Abort old fetch, start replacement, settle old success/failure; replacement remains owner                                 | `packages/query/src/query/requestOwnership.test.ts`                                   |
+| Mutation ordering   | Two same-key functional updates; rejection recovery; independent keys; fetch superseded by mutation/hydration             | `packages/query/src/query/ordering.test.ts`                                           |
+| Broadcast isolation | No implicit channel; scoped delivery; shared provider listener; caller-owned close                                        | `packages/query/src/react/components/QueryProvider.broadcast.test.tsx`                |
+| Background errors   | Expired stale view survives failure/abort; action still rejects                                                           | `packages/query/src/react/hooks/useQueryBasic.errors.test.tsx`                        |
+| Fresh Suspense      | Initial retries, siblings, StrictMode, rerenders after expiration, final release/remount, invalidation, instance defaults | `packages/query/src/react/hooks/useQueryFresh.test.tsx`, `packages/query/src/query/resource.test.ts` |
 
 Use test-context `expect` in concurrent suites. Keep mutable fixtures local; restore mocks, unsubscribe listeners, and close caller-created channels. Assert expected failures with `await expect(promise).rejects...` rather than swallowing errors. Check `package.json` for the current test/build commands.
