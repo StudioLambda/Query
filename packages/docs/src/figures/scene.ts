@@ -9,8 +9,23 @@ export type Color = readonly [red: number, green: number, blue: number]
  */
 export interface Solids {
   readonly projection: Projection
-  readonly boxes: readonly (readonly [low: Point3, high: Point3])[]
+
+  /**
+   * Two corners of each box, and how round it is.
+   */
+  readonly boxes: readonly (readonly [low: Point3, high: Point3, corner?: number])[]
   readonly columns: readonly (readonly [x: number, y: number, radius: number, height: number])[]
+  readonly rounds: readonly Round[]
+}
+
+/**
+ * A solid with a round section: a cylinder, or a capsule.
+ */
+export interface Round {
+  readonly from: Point3
+  readonly to: Point3
+  readonly radius: number
+  readonly isCapsule?: boolean
 }
 
 /**
@@ -216,7 +231,7 @@ export function openScene({ stage, solids, sizes, panelSize, draw }: SceneOption
   const canvas = stage.querySelector('canvas')!
   const { width, height } = stage.querySelector('svg')!.viewBox.baseVal
   const stillness = matchMedia('(prefers-reduced-motion: reduce)')
-  const { boxes, projection } = solids
+  const { boxes, rounds, projection } = solids
   const columns = solids.columns.length > 0 ? solids.columns : [[0, 0, 0, -1] as const]
   const glasses = 3
   const panels = 3
@@ -229,13 +244,17 @@ export function openScene({ stage, solids, sizes, panelSize, draw }: SceneOption
       ...sizes,
       boxes: boxes.length,
       columns: columns.length,
+      rounds: rounds.length,
       glasses,
       panels,
     }),
     fixed: {
       uLow: boxes.flatMap(([low]) => low),
       uHigh: boxes.flatMap(([, high]) => high),
+      uCorners: boxes.map(([, , corner = 2]) => corner),
       uColumns: columns.flat(),
+      uAxisFrom: rounds.flatMap(({ from, radius }) => [...from, radius]),
+      uAxisTo: rounds.flatMap(({ to, isCapsule }) => [...to, isCapsule ? 1 : 0]),
       uPanelSize: panelSize ?? [1, 1],
     },
   })
@@ -253,8 +272,8 @@ export function openScene({ stage, solids, sizes, panelSize, draw }: SceneOption
   let last = 0
   let clock = 0
   let slow = 0
-  // The lines are sharp on their own, and light has no need to be.
-  let density = Math.min(1.25, window.devicePixelRatio || 1)
+  // As sharp as the lines, or the light would step along them.
+  let density = Math.min(2, window.devicePixelRatio || 1)
 
   layer?.setDensity(density)
 
@@ -270,7 +289,7 @@ export function openScene({ stage, solids, sizes, panelSize, draw }: SceneOption
 
     layer?.draw({
       uTime: isCalm ? 0.8 : clock,
-      uLamps: list(lamps, sizes.lamps, ({ at }) => [...at, 5]),
+      uLamps: list(lamps, sizes.lamps, ({ at }) => [...at, 9]),
       uColors: [
         ...lamps.flatMap(({ color, power }) => color.map((channel) => channel * power)),
         ...Array.from({ length: (sizes.lamps - lamps.length) * 3 }, () => 0),

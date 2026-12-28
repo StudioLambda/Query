@@ -1,6 +1,7 @@
 import * as k from 'docs:figures/kit/iso-kit'
 import { fillet, resample } from 'docs:figures/kit/lathe.mjs'
-import { fit, join, openParts, plan, round, type Part, type Point } from 'docs:figures/parts'
+import { fit, join, lidOf, openParts, plan, round, type Part, type Point } from 'docs:figures/parts'
+import type { Round } from 'docs:figures/scene'
 
 export const view = { width: 1216, height: 740, free: 366 }
 
@@ -211,10 +212,7 @@ export const office = {
   solids: {
     projection: P,
     boxes: [
-      [
-        [bench.x, bench.y, -12],
-        [bench.x + bench.w, bench.y + bench.d, 0],
-      ],
+      [[bench.x, bench.y, -12], [bench.x + bench.w, bench.y + bench.d, 0], 6],
       [
         [server.x, server.y, 0],
         [server.x + server.w, port, serverTop],
@@ -228,10 +226,6 @@ export const office = {
         [102, -92, 7],
       ],
       [
-        [66, -168, 7],
-        [93, -100, 17],
-      ],
-      [
         [core[0] - 3, stand - 3, 0],
         [core[0] + 3, stand + 3, lineTop - 11],
       ],
@@ -239,11 +233,26 @@ export const office = {
         [x, readerY, 0],
         [x + 64, readerY + 34, 58],
       ]),
-    ] as [Point, Point][],
+    ] as [Point, Point, number?][],
     columns: [
       [...core, 40, 10],
       [...core, 28, 18],
     ] as [number, number, number, number][],
+    rounds: [
+      lidOf(core),
+      // The ring that holds the line, and the empty capsules.
+      {
+        from: [core[0], stand - 4, lineTop],
+        to: [core[0], stand + 4, lineTop],
+        radius: 11.5,
+      },
+      ...[-161, -143, -125, -107].map((y): Round => ({
+        from: [71, y, 12],
+        to: [86, y, 12],
+        radius: 6.4,
+        isCapsule: true,
+      })),
+    ] as Round[],
   },
   route: round(route),
   cables: cables.map(round),
