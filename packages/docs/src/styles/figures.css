@@ -29,8 +29,14 @@
   @media (width >= 1024px) {
     position: absolute;
     inset: 0 auto auto 0;
+    /* The first reader is under its empty corner, and has to take the press. */
+    pointer-events: none;
     width: min(33rem, 46%);
     padding-block-start: clamp(2rem, 4vw, 3.5rem);
+
+    & > * {
+      pointer-events: auto;
+    }
   }
 }
 
