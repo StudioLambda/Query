@@ -1,6 +1,6 @@
 import * as k from 'docs:figures/kit/iso-kit'
 import { fillet, resample } from 'docs:figures/kit/lathe.mjs'
-import { fit, join, openParts, plan, round, type Part, type Point } from 'docs:figures/parts'
+import { fit, join, lidOf, openParts, plan, round, type Part, type Point } from 'docs:figures/parts'
 
 export const view = { width: 1216, height: 640, free: 0 }
 
@@ -126,10 +126,7 @@ export const lamps = {
   solids: {
     projection: P,
     boxes: [
-      [
-        [bench.x, bench.y, -12],
-        [bench.x + bench.w, bench.y + bench.d, 0],
-      ],
+      [[bench.x, bench.y, -12], [bench.x + bench.w, bench.y + bench.d, 0], 6],
       [
         [server.x, server.y, 0],
         [server.x + server.w, front, serverTop],
@@ -142,11 +139,12 @@ export const lamps = {
         [x + 48, 0, 0],
         [x + 72, 102, 3],
       ]),
-    ] as [Point, Point][],
+    ] as [Point, Point, number?][],
     columns: stations.flatMap(({ x }) => [
       [x, 0, 40, 10],
       [x, 0, 28, 18],
     ]) as [number, number, number, number][],
+    rounds: stations.map(({ x }) => lidOf([x, 0])),
   },
   stations: stations.map(({ x }, index) => ({
     x,

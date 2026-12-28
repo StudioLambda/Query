@@ -1,5 +1,6 @@
 import * as k from 'docs:figures/kit/iso-kit'
 import { fit, join, openParts, plan, type Part, type Point } from 'docs:figures/parts'
+import type { Round } from 'docs:figures/scene'
 
 export const view = { width: 640, height: 560, free: 0 }
 
@@ -119,10 +120,7 @@ export const ticker = {
   solids: {
     projection: P,
     boxes: [
-      [
-        [bench.x, bench.y, -12],
-        [bench.x + bench.w, bench.y + bench.d, 0],
-      ],
+      [[bench.x, bench.y, -12], [bench.x + bench.w, bench.y + bench.d, 0], 6],
       [
         [printer.x, printer.y, 0],
         [printer.x + printer.w, slot, printerTop],
@@ -135,15 +133,15 @@ export const ticker = {
         [bin.x, bin.y, 0],
         [bin.x + bin.w, bin.y + bin.d, 22],
       ],
-      [
-        [printer.x + printer.w, wheel[1] - 15, wheel[2] - 15],
-        [printer.x + printer.w + 10, wheel[1] + 15, wheel[2] + 15],
-      ],
-    ] as [Point, Point][],
+    ] as [Point, Point, number?][],
     columns: [
       [printer.x + 72, printer.y + 42, 22, printerTop + 16],
       [...lamp, 17, printerTop + 4],
     ] as [number, number, number, number][],
+    rounds: [
+      { from: [...wheel], to: [wheel[0] + 5, wheel[1], wheel[2]], radius: 21 },
+      { from: [...lamp, printerTop + 32], to: [...lamp, printerTop + 35], radius: 12 },
+    ] as Round[],
   },
   length,
   lamp: [...lamp, printerTop + 11] as Point,

@@ -35,6 +35,9 @@
 }
 
 .figure-stage {
+  /* One pixel of the page, for the strokes. */
+  --line: 1px;
+
   position: relative;
 
   & > svg,
@@ -44,6 +47,23 @@
     display: block;
     width: 100%;
     height: 100%;
+  }
+
+  /*
+   * Browsers barely smooth a line this thin, and on a screen with few pixels
+   * it looks like a staircase. So there the drawing is painted at twice its
+   * size and shrunk, and `will-change` keeps the large one.
+   */
+  @media (resolution < 1.75dppx) {
+    --line: 2px;
+
+    & > svg {
+      width: 200%;
+      height: 200%;
+      transform: scale(0.5);
+      transform-origin: 0 0;
+      will-change: transform;
+    }
   }
 
   & > canvas {
@@ -121,11 +141,11 @@
   --anatomy-shade-3: #1a1a1a;
   --anatomy-lit-top: #3a3a3a;
   --anatomy-lit-shade: #262626;
-  --anatomy-hi: #b8b8b8;
-  --anatomy-mid: #626262;
-  --anatomy-lo: #3c3c3c;
-  --anatomy-faint: #2b2b2b;
-  --anatomy-lit: #fff;
+  --anatomy-hi: #868686;
+  --anatomy-mid: #565656;
+  --anatomy-lo: #383838;
+  --anatomy-faint: #292929;
+  --anatomy-lit: #bdbdbd;
   --anatomy-dot: #e6e6e6;
 
   & path,
@@ -190,7 +210,7 @@
 .iso-line {
   fill: none;
   stroke: var(--anatomy-lo);
-  stroke-width: 0.7px;
+  stroke-width: calc(1.1 * var(--line));
   stroke-linecap: round;
   stroke-linejoin: round;
 
@@ -245,7 +265,7 @@
 
 .figure-shine {
   stroke: rgb(255 255 255 / 0.35);
-  stroke-width: 2px;
+  stroke-width: calc(2 * var(--line));
 }
 
 .figure-recess {
@@ -258,12 +278,12 @@
 
 .figure-life-track {
   stroke: #333;
-  stroke-width: 3px;
+  stroke-width: calc(3 * var(--line));
 }
 
 .figure-life {
   stroke: #ffc58a;
-  stroke-width: 3px;
+  stroke-width: calc(3 * var(--line));
 }
 
 .figure-number {
@@ -310,12 +330,12 @@
 
   &:focus-visible .figure-hit {
     stroke: #fff;
-    stroke-width: 1.6px;
+    stroke-width: calc(1.6 * var(--line));
   }
 }
 
 .figure-spokes {
-  stroke-width: 1.4px;
+  stroke-width: calc(1.4 * var(--line));
 }
 
 .figure-tape {

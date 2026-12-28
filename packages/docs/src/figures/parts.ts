@@ -1,6 +1,7 @@
 import * as k from 'docs:figures/kit/iso-kit'
 import { arcOf, frameAlong, solidOf } from 'docs:figures/kit/lathe.mjs'
 import { tubePieces, tubeSvg } from 'docs:figures/kit/tube.mjs'
+import type { Round } from 'docs:figures/scene'
 
 export type Point = k.Point3
 
@@ -53,6 +54,15 @@ export function fit(
 
   return { ...fitted, origin: [fitted.origin[0] + view.free, fitted.origin[1]] }
 }
+
+/**
+ * The lid of a bell, for the light.
+ */
+export const lidOf = ([x, y]: readonly [number, number]): Round => ({
+  from: [x, y, 77],
+  to: [x, y, 85],
+  radius: 14,
+})
 
 /**
  * The things that the figures are made of, seen by one camera.
@@ -179,10 +189,13 @@ export function openParts(P: k.Projection) {
         line(k.segment([x - 6, y + 20, seat + 8], [x - 6, y + 20, top - 22], P), {
           className: 'figure-shine',
         }),
+      ].join(''),
+      // The lid is over what goes in, and over the lights behind it.
+      moving: [
+        `<path class="iso-line figure-life" data-life="${index}"/><g data-seat="${index}"></g>`,
         post(x, y, 14, top - 1, 8, { tone: 'hi' }),
         line(k.knurl(x, y, 14, top, top + 6, 40, P)),
       ].join(''),
-      moving: `<path class="iso-line figure-life" data-life="${index}"/><g data-seat="${index}"></g>`,
     }
   }
 
