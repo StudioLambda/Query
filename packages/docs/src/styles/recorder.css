@@ -1,0 +1,157 @@
+/* A chart that is written while the library runs, one row for each part of an app. */
+.recorder {
+  --recorder-warm: light-dark(#f0a04b, #f2a65a);
+
+  display: grid;
+  gap: 10px;
+}
+
+.recorder-row {
+  display: grid;
+  gap: 4px;
+
+  @media (width >= 700px) {
+    grid-template-columns: 6.5rem 1fr;
+    align-items: center;
+  }
+}
+
+.recorder-name {
+  color: var(--λ-color-soft);
+  font-size: var(--λ-text-small);
+}
+
+.recorder-lane {
+  position: relative;
+  height: 52px;
+  border-radius: 6px;
+  background: var(--λ-color-hover);
+}
+
+.recorder-bar {
+  position: absolute;
+  inset-block: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  font-size: var(--λ-text-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  & > span {
+    position: absolute;
+    inset: auto auto 7px 9px;
+    transition: opacity 400ms ease;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  &[data-kind='value'] {
+    background: var(--λ-color-ink);
+    color: var(--λ-color-page);
+    box-shadow: inset 1px 0 0 var(--λ-color-card);
+  }
+
+  &[data-kind='wait'],
+  &[data-kind='lost'] {
+    background: repeating-linear-gradient(-45deg, var(--λ-color-active) 0 1px, transparent 1px 7px);
+    color: var(--λ-color-soft);
+  }
+
+  &[data-kind='lost'] {
+    color: var(--λ-color-danger);
+  }
+
+  &[data-kind='warm'] {
+    background-color: var(--λ-color-fill);
+    background-image: linear-gradient(
+      90deg,
+      light-dark(#f5973a, #ffd9ae),
+      light-dark(#f7bd84, var(--recorder-warm)) 50%,
+      light-dark(#eadfd3, #5a4029)
+    );
+    background-repeat: no-repeat;
+    color: #1d1206;
+  }
+
+  &[data-kind='cold'] {
+    background: var(--λ-color-fill);
+    color: var(--λ-color-soft);
+  }
+
+  &[data-kind='work'] {
+    background: var(--λ-color-active);
+    color: var(--λ-color-ink);
+  }
+}
+
+/* When something was asked, on top of what it changed. */
+.recorder-mark {
+  position: absolute;
+  inset-block: 0;
+  padding: 5px 0 0 9px;
+  font-size: var(--λ-text-caption);
+  white-space: nowrap;
+  transition: opacity 400ms ease;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 2px;
+    background: var(--recorder-warm);
+  }
+
+  /* Readable on what is under it, which can be black or white. */
+  & > span {
+    color: #ddd;
+    mix-blend-mode: difference;
+  }
+}
+
+.recorder-scale .recorder-lane {
+  height: 18px;
+  background: none;
+
+  & > span {
+    position: absolute;
+    color: var(--λ-color-soft);
+    font-size: var(--λ-text-caption);
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+
+  & > span:first-child {
+    transform: none;
+  }
+
+  & > span:nth-last-child(1 of :not(.recorder-head)) {
+    transform: translateX(-100%);
+  }
+
+  & > .recorder-head {
+    inset-block: -200px 0;
+    width: 1px;
+    background: var(--λ-color-soft);
+    transform: none;
+
+    @media (width < 700px), (prefers-reduced-motion: reduce) {
+      display: none;
+    }
+  }
+}
+
+/* The longest one takes this much, so that the page stays where it is. */
+.recorder-text {
+  min-height: 2lh;
+  max-width: 54rem;
+
+  @media (width < 700px) {
+    min-height: 7lh;
+  }
+}

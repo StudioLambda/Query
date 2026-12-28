@@ -1,21 +1,14 @@
-import {
-  Button,
-  DescriptionItem,
-  DescriptionList,
-  Grid,
-  Heading,
-  Link,
-  Section,
-  Stack,
-  Text,
-} from '@studiolambda/design'
+import { Button, Grid, Heading, Link, Section, Stack, Text } from '@studiolambda/design'
 import { Code } from 'docs:components/Code'
-import { SharedRequest } from 'docs:demo/SharedRequest'
 import mainCode from 'docs:examples/main.tsx?raw'
 import stationCode from 'docs:examples/Station.tsx?raw'
 import takeBikeCode from 'docs:examples/TakeBike.tsx?raw'
 import watchCode from 'docs:examples/watch.ts?raw'
+import { ThreeLamps } from 'docs:figures/lamps/ThreeLamps'
+import { PostOffice } from 'docs:figures/post/PostOffice'
+import { EventTicker } from 'docs:figures/ticker/EventTicker'
 import { groups } from 'docs:guides'
+import { FreshnessRecorder, OrderRecorder } from 'docs:recorder/Recorders'
 
 /**
  * Text beside its code, where there is room for both.
@@ -30,13 +23,17 @@ const gap = { base: 'large', wide: 'huge' } as const
 export function HomePage() {
   return (
     <Stack gap="section">
-      <Section
-        level={1}
-        titleSize="display"
-        title="Ask once, show it everywhere"
-        description="Query is a small cache for async data in React. Components read a key, the same key shares one request, and a write reaches all of them."
-        gap="huge"
-        actions={
+      <section className="hero">
+        <Stack gap="large" className="hero-text">
+          <Stack gap="medium">
+            <Heading level={1} size="display">
+              Ask once, show it everywhere
+            </Heading>
+            <Text tone="soft">
+              Query is a small cache for async data in React. Components read a key, the same key
+              shares one request, and a write reaches all of them.
+            </Text>
+          </Stack>
           <Stack direction="row" gap="small" wrap>
             <Button size="large" variant="solid" href="/guides/getting-started/">
               Get started
@@ -45,9 +42,9 @@ export function HomePage() {
               Reference
             </Button>
           </Stack>
-        }>
-        <SharedRequest />
-      </Section>
+        </Stack>
+        <PostOffice />
+      </section>
 
       <Grid as="section" columns={columns} gap={gap}>
         <Section
@@ -69,47 +66,37 @@ export function HomePage() {
         description="Every answer has a lifetime, two seconds unless you say otherwise. What happens after it is up to you, for the whole app or for one read."
         actions={<Button href="/guides/fetching/">Fetching and freshness</Button>}
         gap="huge">
-        <DescriptionList>
-          <DescriptionItem term="By default">
-            The old answer shows at once and a new one replaces it when it arrives. A refresh never
-            brings back the spinner.
-          </DescriptionItem>
-          <DescriptionItem
-            term={
-              <>
-                With <code>stale: false</code>
-              </>
-            }>
-            An answer past its lifetime is not shown. The reader waits for the new one.
-          </DescriptionItem>
-          <DescriptionItem
-            term={
-              <>
-                With <code>fresh: true</code>
-              </>
-            }>
-            The cache is skipped. A request that was under way is aborted, and a new one takes its
-            place.
-          </DescriptionItem>
-        </DescriptionList>
+        <Stack gap="medium">
+          <div className="plate plate-wide">
+            <ThreeLamps />
+          </div>
+          <FreshnessRecorder />
+        </Stack>
       </Section>
 
-      <Grid as="section" columns={columns} gap={gap}>
-        <Section
-          title="Writes stay in order"
-          description="Show a change before the server confirms it. Writes to one key wait for each other, so each starts from the last value, and a slow answer from before a write can never undo it."
-          actions={<Button href="/guides/mutations/">Changing data</Button>}
-        />
-        <Code file="TakeBike.tsx" code={takeBikeCode} />
-      </Grid>
+      <Section
+        title="Writes stay in order"
+        description="Show a change before the server confirms it. Writes to one key wait for each other, and a slow answer from before a write can never undo it."
+        actions={<Button href="/guides/mutations/">Changing data</Button>}
+        gap="huge">
+        <Stack gap="medium">
+          <OrderRecorder />
+          <Code file="TakeBike.tsx" code={takeBikeCode} />
+        </Stack>
+      </Section>
 
-      <Grid as="section" columns={columns} gap={gap}>
-        <Section
-          title="It works without React"
-          description="The core is plain TypeScript. Subscribe to a key, wait for its next answer, or loop over all of them, in the browser or on a server."
-          actions={<Button href="/guides/events/">Events and streams</Button>}
-        />
-        <Code file="watch.ts" code={watchCode} />
+      <Grid as="section" columns={{ base: 1, wide: 2 }} gap={gap}>
+        <Stack gap="large">
+          <Section
+            title="It works without React"
+            description="The core is plain TypeScript. Subscribe to a key, wait for its next answer, or loop over all of them, in the browser or on a server."
+            actions={<Button href="/guides/events/">Events and streams</Button>}
+          />
+          <Code file="watch.ts" code={watchCode} />
+        </Stack>
+        <div className="plate">
+          <EventTicker />
+        </div>
       </Grid>
 
       <Section

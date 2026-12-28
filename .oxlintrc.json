@@ -34,5 +34,5 @@
     "browser": true
   },
   "globals": {},
-  "ignorePatterns": ["dist", "coverage", "node_modules"]
+  "ignorePatterns": ["dist", "coverage", "node_modules", "packages/docs/src/figures/kit"]
 }
