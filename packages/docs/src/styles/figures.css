@@ -1,0 +1,283 @@
+/*
+ * The drawings of the landing page. They are always dark, as they are lit
+ * from inside, and their classes come from Anatomy, which is in
+ * `figures/kit`.
+ */
+.hero {
+  --hero-inset: clamp(1.25rem, 3vw, 2.5rem);
+
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--λ-radius-surface);
+  background: #0e0e0e;
+  color: var(--λ-color-ink);
+  color-scheme: dark;
+
+  /* On a dark page it has no edge at all. */
+  @media (prefers-color-scheme: dark) {
+    overflow: visible;
+  }
+}
+
+.hero-text {
+  position: relative;
+  z-index: 1;
+  padding: var(--hero-inset) var(--hero-inset) 0;
+
+  @media (width >= 1024px) {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: min(33rem, 46%);
+    padding-block-start: clamp(2rem, 4vw, 3.5rem);
+  }
+}
+
+.figure-stage {
+  position: relative;
+  aspect-ratio: 1216 / 740;
+
+  & > svg,
+  & > canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  & > canvas {
+    pointer-events: none;
+    mix-blend-mode: screen;
+  }
+
+  /* The machine is on the right of the drawing, so a small screen starts there. */
+  @media (width < 1024px) {
+    width: 143%;
+    margin-inline-start: -43%;
+    margin-block-start: -2rem;
+  }
+}
+
+.figure-panel {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  padding: 0 var(--hero-inset) var(--hero-inset);
+
+  @media (width >= 1024px) {
+    grid-template-columns: 1fr auto auto;
+    gap: 32px;
+    align-items: center;
+    margin-block-start: -2.5rem;
+  }
+}
+
+/* Two lines, so that a longer message moves nothing. */
+.figure-message {
+  min-height: 3lh;
+  text-wrap: balance;
+
+  @media (width >= 1024px) {
+    display: grid;
+    align-items: center;
+    min-height: 2lh;
+    max-width: 34rem;
+  }
+}
+
+.iso {
+  --anatomy-paper: #151515;
+  --anatomy-face: #202020;
+  --anatomy-top: #1e1e1e;
+  --anatomy-shade-0: #101010;
+  --anatomy-shade-1: #131313;
+  --anatomy-shade-2: #171717;
+  --anatomy-shade-3: #1a1a1a;
+  --anatomy-lit-top: #3a3a3a;
+  --anatomy-lit-shade: #262626;
+  --anatomy-hi: #b8b8b8;
+  --anatomy-mid: #626262;
+  --anatomy-lo: #3c3c3c;
+  --anatomy-faint: #2b2b2b;
+  --anatomy-lit: #fff;
+  --anatomy-dot: #e6e6e6;
+
+  & path,
+  & circle {
+    vector-effect: non-scaling-stroke;
+  }
+
+  & .post-shell,
+  & .post-shell-inside {
+    vector-effect: none;
+  }
+}
+
+.iso-fill {
+  fill: var(--anatomy-paper);
+}
+
+.iso-top,
+.tb-shine {
+  fill: var(--anatomy-top);
+}
+
+.iso-shade[data-shade='0'],
+.tb-shade {
+  fill: var(--anatomy-shade-0);
+}
+
+.iso-shade[data-shade='1'] {
+  fill: var(--anatomy-shade-1);
+}
+
+.iso-shade[data-shade='2'],
+.tb-body {
+  fill: var(--anatomy-shade-2);
+}
+
+.iso-shade[data-shade='3'] {
+  fill: var(--anatomy-shade-3);
+}
+
+.iso-solid[data-lit] {
+  & > .iso-top {
+    fill: var(--anatomy-lit-top);
+  }
+
+  & > .iso-shade {
+    fill: var(--anatomy-lit-shade);
+  }
+
+  & > .iso-edge {
+    stroke: var(--anatomy-lit);
+  }
+}
+
+.iso-halo {
+  fill: #000;
+  filter: blur(14px);
+  opacity: 0.7;
+  transform: translateY(8px);
+}
+
+.iso-line {
+  fill: none;
+  stroke: var(--anatomy-lo);
+  stroke-width: 0.7px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+
+  &[data-tone='hi'] {
+    stroke: var(--anatomy-hi);
+  }
+
+  &[data-tone='mid'] {
+    stroke: var(--anatomy-mid);
+  }
+
+  &[data-tone='faint'] {
+    stroke: var(--anatomy-faint);
+  }
+
+  &[data-tone='lit'] {
+    stroke: var(--anatomy-lit);
+  }
+}
+
+.iso-dots circle {
+  fill: var(--anatomy-dot);
+  opacity: 0.45;
+}
+
+.iso-face-text {
+  fill: #8f8f8f;
+  font-family: var(--λ-font-mono);
+
+  &[data-tone='hi'] {
+    fill: #d8d8d8;
+  }
+}
+
+.post-glass {
+  & .iso-fill,
+  & .iso-shade,
+  & .iso-top,
+  & .tb-body,
+  & .tb-shade {
+    fill: rgb(255 255 255 / 0.022);
+  }
+
+  & .tb-shine {
+    fill: rgb(255 255 255 / 0.07);
+  }
+
+  & .iso-line {
+    stroke: #8a8a8a;
+  }
+}
+
+.post-shine {
+  stroke: rgb(255 255 255 / 0.35);
+  stroke-width: 2px;
+}
+
+.post-recess,
+.post-window {
+  fill: #0a0a0a;
+}
+
+.post-led {
+  fill: #8fd9ab;
+}
+
+.post-life-track {
+  stroke: #333;
+  stroke-width: 3px;
+}
+
+.post-life {
+  stroke: #ffc58a;
+  stroke-width: 3px;
+}
+
+.post-number {
+  fill: #ffe3c2;
+  font: 600 24px/1 var(--λ-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.post-shell,
+.post-shell-inside {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.post-shell {
+  stroke: #cfcfcf;
+}
+
+/* Without WebGL this is all the light there is. */
+.post-shell-inside {
+  stroke: #e8a265;
+
+  [data-gl] & {
+    stroke: #1c1512;
+  }
+}
+
+.post-reader {
+  cursor: pointer;
+  outline: none;
+
+  &:hover .iso-solid[data-lit] > .iso-top,
+  &:focus-visible .iso-solid[data-lit] > .iso-top {
+    fill: #777;
+  }
+
+  &:focus-visible .iso-edge {
+    stroke: #fff;
+    stroke-width: 1.6px;
+  }
+}

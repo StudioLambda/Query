@@ -65,7 +65,8 @@ packages/
   docs/src/
     guides/      # One MDX file for each guide
     pages/       # The landing page, the guide page, the 404
-    demo/        # The live demo of the landing page
+    figures/     # The drawing of the landing page, and `kit/`, which draws it (Anatomy, MIT)
+    recorder/    # Charts that the library writes while it runs
     examples/    # The code that the landing page prints
     components/  # The header, the sidebar, the search
     site.ts      # The name, the address and the order of the guides
