@@ -3,7 +3,8 @@
  * from inside, and their classes come from Anatomy, which is in
  * `figures/kit`.
  */
-.hero {
+.hero,
+.plate {
   --hero-inset: clamp(1.25rem, 3vw, 2.5rem);
 
   position: relative;
@@ -35,7 +36,6 @@
 
 .figure-stage {
   position: relative;
-  aspect-ratio: 1216 / 740;
 
   & > svg,
   & > canvas {
@@ -52,10 +52,12 @@
   }
 
   /* The machine is on the right of the drawing, so a small screen starts there. */
-  @media (width < 1024px) {
-    width: 143%;
-    margin-inline-start: -43%;
-    margin-block-start: -2rem;
+  .hero & {
+    @media (width < 1024px) {
+      width: 143%;
+      margin-inline-start: -43%;
+      margin-block-start: -2rem;
+    }
   }
 }
 
@@ -65,17 +67,32 @@
   gap: 16px;
   padding: 0 var(--hero-inset) var(--hero-inset);
 
+  .hero &,
+  .plate-wide & {
+    @media (width >= 1024px) {
+      grid-template-columns: 1fr auto auto;
+      gap: 32px;
+      align-items: center;
+    }
+  }
+
+  .hero & {
+    @media (width >= 1024px) {
+      margin-block-start: -2.5rem;
+    }
+  }
+}
+
+.figure-slider {
   @media (width >= 1024px) {
-    grid-template-columns: 1fr auto auto;
-    gap: 32px;
-    align-items: center;
-    margin-block-start: -2.5rem;
+    width: 19rem;
   }
 }
 
 /* Two lines, so that a longer message moves nothing. */
 .figure-message {
   min-height: 3lh;
+  margin: 0;
   text-wrap: balance;
 
   @media (width >= 1024px) {
@@ -83,6 +100,14 @@
     align-items: center;
     min-height: 2lh;
     max-width: 34rem;
+  }
+
+  & > span {
+    transition: opacity 500ms ease;
+
+    @starting-style {
+      opacity: 0;
+    }
   }
 }
 
@@ -108,8 +133,8 @@
     vector-effect: non-scaling-stroke;
   }
 
-  & .post-shell,
-  & .post-shell-inside {
+  & .figure-shell,
+  & .figure-shell-inside {
     vector-effect: none;
   }
 }
@@ -200,7 +225,7 @@
   }
 }
 
-.post-glass {
+.figure-glass {
   & .iso-fill,
   & .iso-shade,
   & .iso-top,
@@ -218,48 +243,47 @@
   }
 }
 
-.post-shine {
+.figure-shine {
   stroke: rgb(255 255 255 / 0.35);
   stroke-width: 2px;
 }
 
-.post-recess,
-.post-window {
+.figure-recess {
   fill: #0a0a0a;
 }
 
-.post-led {
+.figure-led {
   fill: #8fd9ab;
 }
 
-.post-life-track {
+.figure-life-track {
   stroke: #333;
   stroke-width: 3px;
 }
 
-.post-life {
+.figure-life {
   stroke: #ffc58a;
   stroke-width: 3px;
 }
 
-.post-number {
+.figure-number {
   fill: #ffe3c2;
   font: 600 24px/1 var(--λ-font-mono);
   font-variant-numeric: tabular-nums;
 }
 
-.post-shell,
-.post-shell-inside {
+.figure-shell,
+.figure-shell-inside {
   fill: none;
   stroke-linecap: round;
 }
 
-.post-shell {
+.figure-shell {
   stroke: #cfcfcf;
 }
 
 /* Without WebGL this is all the light there is. */
-.post-shell-inside {
+.figure-shell-inside {
   stroke: #e8a265;
 
   [data-gl] & {
@@ -267,17 +291,50 @@
   }
 }
 
-.post-reader {
+.figure-hit {
+  fill: transparent;
+}
+
+.figure-control {
   cursor: pointer;
   outline: none;
 
-  &:hover .iso-solid[data-lit] > .iso-top,
-  &:focus-visible .iso-solid[data-lit] > .iso-top {
+  & .iso-top {
+    transition: fill 250ms ease;
+  }
+
+  &:hover .iso-top,
+  &:focus-visible .iso-top {
     fill: #777;
   }
 
-  &:focus-visible .iso-edge {
+  &:focus-visible .figure-hit {
     stroke: #fff;
     stroke-width: 1.6px;
+  }
+}
+
+.figure-spokes {
+  stroke-width: 1.4px;
+}
+
+.figure-tape {
+  fill: #d9d2c4;
+}
+
+.figure-print {
+  fill: #1b1712;
+  font: 600 11px/1 var(--λ-font-mono);
+}
+
+.figure-holes {
+  fill: none;
+  stroke: #6d675c;
+  stroke-width: 1.6;
+  stroke-dasharray: 0 8;
+  stroke-linecap: round;
+
+  .iso & {
+    vector-effect: none;
   }
 }

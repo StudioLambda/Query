@@ -40,6 +40,11 @@
   & > span {
     position: absolute;
     inset: auto auto 7px 9px;
+    transition: opacity 400ms ease;
+
+    @starting-style {
+      opacity: 0;
+    }
   }
 
   &[data-kind='value'] {
@@ -88,6 +93,11 @@
   padding: 5px 0 0 9px;
   font-size: var(--λ-text-caption);
   white-space: nowrap;
+  transition: opacity 400ms ease;
+
+  @starting-style {
+    opacity: 0;
+  }
 
   &::before {
     content: '';

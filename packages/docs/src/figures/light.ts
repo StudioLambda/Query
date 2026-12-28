@@ -1,13 +1,45 @@
 /**
+ * How many of each thing a shader has room for.
+ */
+export interface LightSizes {
+  /**
+   * In `uLow` and `uHigh`: two corners.
+   */
+  readonly boxes: number
+
+  /**
+   * In `uColumns`: x, y, radius and height.
+   */
+  readonly columns: number
+
+  /**
+   * In `uLamps` and `uColors`: x, y, z and size, and the color.
+   */
+  readonly lamps: number
+
+  /**
+   * Things that glow, in `uFrom` and `uTo`: two ends, the radius and the
+   * power. The last number of `uTint` tells a capsule from a spark.
+   */
+  readonly rods: number
+
+  /**
+   * In `uGlass`: x, y, radius and top. `uGlow` has the color and the bottom.
+   */
+  readonly glasses: number
+
+  /**
+   * In `uPanels`: the middle and the power.
+   */
+  readonly panels: number
+}
+
+/**
  * Lets lamps light a drawing. The solids of the drawing are traced again
  * as boxes and columns, so each face takes the light it would, and each
  * solid leaves a shadow. The canvas only adds light, over the lines.
- *
- * @param boxes - How many boxes `uLow` and `uHigh` hold.
- * @param columns - How many columns `uColumns` holds: x, y, radius, height.
- * @param lamps - How many lamps `uLamps` holds: x, y, z, size.
  */
-export function lightGlsl(boxes: number, columns: number, lamps: number) {
+export function lightGlsl({ boxes, columns, lamps, rods, glasses, panels }: LightSizes) {
   return `
 uniform vec3 uLow[${boxes}];
 uniform vec3 uHigh[${boxes}];
@@ -100,17 +132,87 @@ float before(vec3 at,vec3 o,vec3 V,float t,float soft){
   return smoothstep(-soft,soft,dot(at-o,V)-t);
 }
 
-vec3 heatOf(float h){
-  vec3 low=mix(vec3(.55,.07,.01),vec3(1.,.36,.08),smoothstep(0.,.45,h));
-  return mix(low,vec3(1.,.74,.44),smoothstep(.4,1.,h));
-}
-
 vec4 finish(vec3 col,float exposure){
   col=1.-exp(-col*exposure);
   float m=max(col.r,max(col.g,col.b));
   float n=(hash12(gl_FragCoord.xy+fract(uTime*.61)*91.)+hash12(gl_FragCoord.yx*1.37+fract(uTime*.37)*57.)-1.)/255.;
   col=max(col+n*smoothstep(0.,1.5/255.,m),0.);
   return vec4(col,max(col.r,max(col.g,col.b)));
+}
+
+uniform vec4 uFrom[${rods}];
+uniform vec4 uTo[${rods}];
+uniform vec4 uTint[${rods}];
+uniform vec4 uGlass[${glasses}];
+uniform vec4 uGlow[${glasses}];
+uniform vec4 uPanels[${panels}];
+uniform vec2 uPanelSize;
+
+vec3 rodLight(vec4 a,vec4 b,vec4 style,vec2 vb,vec3 o,vec3 V,float t){
+  vec3 tint=style.rgb;
+  float r=a.w;
+  vec2 s=along(vb,a.xyz,b.xyz);
+  float seen=before(mix(a.xyz,b.xyz,.5),o,V,t,r*1.4);
+  float reach=r*9.8;
+  if(s.x>reach||seen<.002)return vec3(0.);
+  if(style.w<.5)return tint*halo(s.x,r,reach)*1.4*mix(.15,1.,s.y*s.y)*b.w*seen;
+  float px=pixelOf();
+  float body=1.-smoothstep(r-px,r+px,s.x);
+  float bulge=sqrt(max(1.-s.x*s.x/(r*r),0.));
+  float band=smoothstep(0.,.14,s.y)*smoothstep(1.,.86,s.y);
+  float stir=body>0.?.72+.55*fbm3(vec3(s.x*.22,s.y*4.-uTime*.4,uTime*.25)):0.;
+  vec3 inside=(tint*(.5+.9*bulge)*stir+vec3(1.,.9,.8)*pow(bulge,3.)*.55*min(b.w,1.))*mix(.35,1.,band);
+  return (inside*body*1.5+tint*halo(s.x,r,reach)*.42*(1.-body))*b.w*seen;
+}
+
+void main(){
+  vec2 vb=viewOf(gl_FragCoord.xy);
+  vec3 o=rayOf(vb);
+  vec3 V=towardViewer();
+  Hit hit=trace(o,V);
+  vec3 p=o+V*hit.t;
+  bool solid=hit.t>-1e4;
+  vec3 col=solid?lit(p,hit.n,gl_FragCoord.xy)*.62:vec3(0.);
+
+  for(int i=0;i<${rods};i++){
+    float power=uTo[i].w;
+    if(power<.003)continue;
+    col+=rodLight(uFrom[i],uTo[i],uTint[i],vb,o,V,hit.t);
+    if(solid&&hit.n.z>.5){
+      vec3 m=vec3(1.,1.,-1.);
+      vec3 lift=vec3(0.,0.,2.*p.z);
+      float r=uFrom[i].w;
+      vec2 s=along(vb,uFrom[i].xyz*m+lift,uTo[i].xyz*m+lift);
+      col+=uTint[i].rgb*halo(s.x,r*.9,r*9.)*power*.18*step(p.z,uFrom[i].z);
+    }
+  }
+
+  // Glass takes the light on its edges.
+  vec2 across=normalize(vec2(-V.y,V.x));
+  for(int i=0;i<${glasses};i++){
+    vec4 g=uGlass[i];
+    if(uGlow[i].w<=0.)continue;
+    float side=abs(dot(o.xy-g.xy,across));
+    float t=dot(g.xy-o.xy,V.xy)/dot(V.xy,V.xy);
+    float z=o.z+V.z*t;
+    float rim=smoothstep(g.z*.65,g.z*.98,side)*(1.-smoothstep(g.z*.98,g.z*1.02,side));
+    float tall=smoothstep(uGlow[i].w-2.,uGlow[i].w+6.,z)*(1.-smoothstep(g.w-28.,g.w-8.,z));
+    col+=uGlow[i].rgb*rim*tall*.34*step(hit.t,t+g.z*.6);
+  }
+
+  // Windows on the faces that look to the left.
+  for(int i=0;i<${panels};i++){
+    vec4 w=uPanels[i];
+    if(w.w<.003)continue;
+    if(hit.n.y>.5&&abs(p.y-w.y)<1.){
+      vec2 q=abs(p.xz-w.xz)-uPanelSize;
+      float d=max(q.x,q.y);
+      col+=vec3(1.,.66,.36)*w.w*(1.-smoothstep(-2.,.6,d))*.34;
+      col+=vec3(1.,.6,.3)*w.w*smoothstep(12.,0.,d)*smoothstep(-.6,.6,d)*.12;
+    }
+  }
+
+  gl_FragColor=finish(col,1.25);
 }
 `
 }

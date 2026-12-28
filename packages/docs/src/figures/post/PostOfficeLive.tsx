@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatedNumber, Button, Stack, Text } from '@studiolambda/design'
-import { type Post } from 'docs:figures/post/geometry'
+import { Figure, FigureMessage } from 'docs:figures/Figure'
+import { type Part } from 'docs:figures/parts'
+import { type OfficePlan } from 'docs:figures/post/geometry'
 import { openOffice, type Office, type OfficeReport } from 'docs:figures/post/office'
 
 /**
@@ -12,12 +14,13 @@ export interface PostOfficeLiveProps {
   /**
    * The numbers behind the drawing.
    */
-  readonly post: Post
+  readonly plan: OfficePlan
 
   /**
    * The drawing, which the server has already made.
    */
-  readonly children: ReactNode
+  readonly drawing: Part
+  readonly view: { readonly width: number; readonly height: number }
 }
 
 const start: OfficeReport = {
@@ -32,20 +35,20 @@ const start: OfficeReport = {
  *
  * @param props - The drawing and its numbers.
  */
-export function PostOfficeLive({ post, children }: PostOfficeLiveProps) {
+export function PostOfficeLive({ plan, drawing, view }: PostOfficeLiveProps) {
   const stage = useRef<HTMLDivElement>(null)
   const office = useRef<Office>(null)
   const [{ reads, requests, message }, setReport] = useState(start)
 
   useEffect(
     function () {
-      const opened = openOffice(stage.current!, post, setReport)
+      const opened = openOffice(stage.current!, plan, setReport)
 
       office.current = opened
 
       return () => opened.stop()
     },
-    [post]
+    [plan]
   )
 
   function askFrom(target: EventTarget) {
@@ -59,38 +62,29 @@ export function PostOfficeLive({ post, children }: PostOfficeLiveProps) {
   }
 
   return (
-    <div className="figure">
-      <div ref={stage} className="figure-stage">
-        <svg
-          className="iso"
-          viewBox="0 0 1216 740"
-          role="group"
-          aria-label="Three readers on a bench, wired to a glass bell that keeps one answer warm. A tube goes from the bell to a server, and one capsule travels in it."
-          onClick={({ target }) => void askFrom(target)}
-          onKeyDown={function (event) {
-            if ((event.key === 'Enter' || event.key === ' ') && askFrom(event.target)) {
-              event.preventDefault()
-            }
-          }}>
-          {children}
-        </svg>
-        <canvas aria-hidden="true" />
-      </div>
-      <div className="figure-panel">
-        <Text as="div" className="figure-message">
-          {message}
-        </Text>
-        <Stack direction="row" gap="small" wrap>
-          <Button variant="solid" onClick={() => office.current?.askAll()}>
-            Ask from all three
-          </Button>
-          <Button onClick={() => office.current?.take()}>Take a bike</Button>
-        </Stack>
-        <Text as="div" size="small" tone="soft">
-          <AnimatedNumber value={reads} /> reads, <AnimatedNumber value={requests} />{' '}
-          {requests === 1 ? 'request' : 'requests'}
-        </Text>
-      </div>
-    </div>
+    <Figure
+      stage={stage}
+      {...drawing}
+      width={view.width}
+      height={view.height}
+      label="Three readers on a bench, wired to a glass bell that keeps one answer warm. A tube goes from the bell to a server, and one capsule travels in it."
+      onClick={({ target }) => void askFrom(target)}
+      onKeyDown={function (event) {
+        if ((event.key === 'Enter' || event.key === ' ') && askFrom(event.target)) {
+          event.preventDefault()
+        }
+      }}>
+      <FigureMessage>{message}</FigureMessage>
+      <Stack direction="row" gap="small" wrap>
+        <Button variant="solid" onClick={() => office.current?.askAll()}>
+          Ask from all three
+        </Button>
+        <Button onClick={() => office.current?.take()}>Take a bike</Button>
+      </Stack>
+      <Text as="div" size="small" tone="soft">
+        <AnimatedNumber value={reads} /> reads, <AnimatedNumber value={requests} />{' '}
+        {requests === 1 ? 'request' : 'requests'}
+      </Text>
+    </Figure>
   )
 }

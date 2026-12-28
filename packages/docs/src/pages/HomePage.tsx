@@ -4,7 +4,9 @@ import mainCode from 'docs:examples/main.tsx?raw'
 import stationCode from 'docs:examples/Station.tsx?raw'
 import takeBikeCode from 'docs:examples/TakeBike.tsx?raw'
 import watchCode from 'docs:examples/watch.ts?raw'
+import { ThreeLamps } from 'docs:figures/lamps/ThreeLamps'
 import { PostOffice } from 'docs:figures/post/PostOffice'
+import { EventTicker } from 'docs:figures/ticker/EventTicker'
 import { groups } from 'docs:guides'
 import { FreshnessRecorder, OrderRecorder } from 'docs:recorder/Recorders'
 
@@ -64,7 +66,12 @@ export function HomePage() {
         description="Every answer has a lifetime, two seconds unless you say otherwise. What happens after it is up to you, for the whole app or for one read."
         actions={<Button href="/guides/fetching/">Fetching and freshness</Button>}
         gap="huge">
-        <FreshnessRecorder />
+        <Stack gap="medium">
+          <div className="plate plate-wide">
+            <ThreeLamps />
+          </div>
+          <FreshnessRecorder />
+        </Stack>
       </Section>
 
       <Section
@@ -78,13 +85,18 @@ export function HomePage() {
         </Stack>
       </Section>
 
-      <Grid as="section" columns={columns} gap={gap}>
-        <Section
-          title="It works without React"
-          description="The core is plain TypeScript. Subscribe to a key, wait for its next answer, or loop over all of them, in the browser or on a server."
-          actions={<Button href="/guides/events/">Events and streams</Button>}
-        />
-        <Code file="watch.ts" code={watchCode} />
+      <Grid as="section" columns={{ base: 1, wide: 2 }} gap={gap}>
+        <Stack gap="large">
+          <Section
+            title="It works without React"
+            description="The core is plain TypeScript. Subscribe to a key, wait for its next answer, or loop over all of them, in the browser or on a server."
+            actions={<Button href="/guides/events/">Events and streams</Button>}
+          />
+          <Code file="watch.ts" code={watchCode} />
+        </Stack>
+        <div className="plate">
+          <EventTicker />
+        </div>
       </Grid>
 
       <Section
